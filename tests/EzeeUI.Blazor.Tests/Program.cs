@@ -9,9 +9,9 @@ void Check(bool condition,string message)
     Console.WriteLine("PASS " + message);
     checks++;
 }
-var data = Enumerable.Range(1,100).Select(i => new TestRow(i,$"Customer {i:000}",i*1.5m,i%3==0,i%5==0?null:i,"skip",new object())).ToArray();
+var data = Enumerable.Range(1,100).Select(i => new TestRow(i,$"Customer {i:000}",i*1.5m,i%3==0,i%5==0?null:i,"skip",new object(),new DateTime(2026,1,1).AddDays(i-1))).ToArray();
 var columns = GridModel<TestRow>.ResolveColumns();
-Check(columns.Select(c => c.Key).SequenceEqual(new[]{"Id","CustomerName","NetTotal","Active","Rank"}),"auto-infer scalar fields; exclude sensitive, complex and Browsable(false)");
+Check(columns.Select(c => c.Key).SequenceEqual(new[]{"Id","CustomerName","NetTotal","Active","Rank","Joined"}),"auto-infer scalar fields; exclude sensitive, complex and Browsable(false)");
 Check(columns.Single(c => c.Key=="CustomerName").Header=="Customer Name","humanized header");
 Check(columns.Single(c => c.Key=="Active").Text(data[2])=="Yes","boolean display");
 Check(!GridModel<TestRow>.ResolveColumns(hiddenColumns:new[]{"nettotal"}).Any(c=>c.Key=="NetTotal"),"case-insensitive hidden fields");
@@ -38,8 +38,21 @@ Check(GridModel<TestRow>.ResolveColumns(custom)[1].Text(data[0]).StartsWith("$")
 Check(GridModel<TestRow>.SameQuery(new GridQuery(2,10,"Id"),new GridQuery(2,10,"Id")),"query equality");
 Check(!GridModel<TestRow>.SameQuery(new GridQuery(2,10,"Id"),new GridQuery(3,10,"Id")),"query inequality");
 try{GridModel<TestRow>.ResolveColumns([custom[0],custom[0]]);throw new Exception("duplicate key accepted");}catch(ArgumentException){checks++;Console.WriteLine("PASS duplicate keys rejected");}
+var compound=new GridQuery(0,25,search:"Customer",searchFields:["CustomerName"],filters:[
+    new GridFilter("NetTotal",GridValueKind.Number,GridFilterOperator.Between,"30","45"),
+    new GridFilter("Active",GridValueKind.Boolean,GridFilterOperator.Equals,"true"),
+    new GridFilter("Joined",GridValueKind.Date,GridFilterOperator.GreaterOrEqual,"2026-01-21")
+]);
+var matches=GridModel<TestRow>.LocalPage(data,columns,compound);
+Check(matches.Items.Select(x=>x.Id).SequenceEqual(new[]{21,24,27,30}),"typed number/date/boolean filters AND with text search");
+var nulls=GridModel<TestRow>.LocalPage(data,columns,new GridQuery(filters:[new GridFilter("Rank",GridValueKind.Number,GridFilterOperator.IsNull)]));
+Check(nulls.TotalCount==20,"typed null filter");
+Check(!GridModel<TestRow>.SameQuery(compound,compound.WithFilters([])),"query equality includes typed filters");
+Check(!GridModel<TestRow>.SameQuery(compound,compound.WithSearch("Customer",[])),"query equality includes global allowlist fields");
+try{GridModel<TestRow>.LocalPage(data,columns,new GridQuery(filters:[new GridFilter("Address",GridValueKind.Text,GridFilterOperator.Contains,"a")]));throw new Exception("Hidden field accepted");}
+catch(ArgumentException){checks++;Console.WriteLine("PASS unsupported field rejected");}
 Console.WriteLine($"{checks} Blazor model checks passed.");
-record TestRow(int Id,string CustomerName,decimal NetTotal,bool Active,int? Rank,string PasswordHash,object Address)
+record TestRow(int Id,string CustomerName,decimal NetTotal,bool Active,int? Rank,string PasswordHash,object Address,DateTime Joined)
 {
     [Browsable(false)] public string InternalNote => "hidden";
 }

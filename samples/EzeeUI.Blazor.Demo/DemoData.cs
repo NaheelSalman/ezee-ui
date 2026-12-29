@@ -1,7 +1,7 @@
 using EzeeUI.Core;
 
 namespace EzeeUI.Blazor.Demo;
-public record Customer(int CustomerId,string CustomerName,string City,decimal NetTotal,bool Active,string PasswordHash)
+public record Customer(int CustomerId,string CustomerName,string City,decimal NetTotal,bool Active,DateTime Joined,string PasswordHash)
 {
     public static Customer[] Create(int count = 100)
     {
@@ -9,7 +9,7 @@ public record Customer(int CustomerId,string CustomerName,string City,decimal Ne
         string[] cities = ["Austin", "Toronto", "Seattle", "Dublin", "Oslo", "Dubai"];
         return Enumerable.Range(1,count).Select(i => new Customer(i,
             $"Customer {i:000} · {names[(i-1)%names.Length]}",cities[(i-1)%cities.Length],
-            25.0m+i*13.37m,i%4!=0,"synthetic-placeholder-not-displayed")).ToArray();
+            25.0m+i*13.37m,i%4!=0,new DateTime(2026,1,1).AddDays(i-1),"synthetic-placeholder-not-displayed")).ToArray();
     }
 }
 
@@ -25,6 +25,7 @@ public sealed class SampleRemoteSource : IGridDataSource<Customer>
         await Task.Delay(80,cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         // A real provider should enforce tenant/permission and sort-key allowlists on its server.
-        return GridModel<Customer>.LocalPage(_all,GridModel<Customer>.ResolveColumns(),query,SearchFields);
+        var result = GridModel<Customer>.LocalPage(_all,GridModel<Customer>.ResolveColumns(),query,SearchFields);
+        return new GridPage<Customer>(result.Query.PageIndex == query.PageIndex ? result.Items : [],result.TotalCount,query);
     }
 }

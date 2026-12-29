@@ -7,6 +7,14 @@
             <input id="@_searchId" type="search" maxlength="512" disabled="@(!CanSearch)" placeholder="@(CanSearch ? "Search records…" : "Search not configured")" value="@_query.Search" @onchange="SearchChangedAsync" />
         </label>
         <div class="ez-toolbar-actions">
+            @if (_columns.Any(c => c.AllowedOperators.Count > 0))
+            {
+                <button type="button" class="ez-btn" aria-expanded="@_filterOpen.ToString().ToLowerInvariant()" @onclick="() => _filterOpen = !_filterOpen">Filters (@_query.Filters.Count)</button>
+            }
+            @if (ExportClient is not null && DataSource is not null)
+            {
+                <button type="button" class="ez-btn" disabled="@(!CanExport && !_exportOpen)" @onclick="OpenExport">Export</button>
+            }
             @if (Selectable)
             {
                 <span class="ez-selected" aria-live="polite">@_selected.Count selected</span>
@@ -26,6 +34,14 @@
             }
         </div>
     </div>
+    @if (_filterOpen)
+    {
+        <EzeeGridFilters TItem="TItem" Columns="_columns" Filters="_query.Filters" Applied="ApplyFiltersAsync" />
+    }
+    @if (ExportClient is not null && _exportQuery is not null)
+    {
+        <EzeeGridExport Client="ExportClient" Query="_exportQuery" PageCount="_exportPageCount" PollIntervalMilliseconds="ExportPollIntervalMilliseconds" Visible="_exportOpen" Closed="() => _exportOpen = false" />
+    }
     <div class="ez-grid-table-wrap" aria-busy="@((Loading || _loading).ToString().ToLowerInvariant())">
         <table class="ez-grid-table">
             <caption class="ez-visually-hidden">@Label</caption>

@@ -1,10 +1,10 @@
 name: Blazor gallery
 on:
   push:
-    branches: [main, feature/blazor-gallery]
-    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
+    branches: [main, feature/blazor-gallery, feature/blazor-filter-export]
+    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','src/EzeeUI.Export/**','samples/EzeeUI.Export.Demo/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
   pull_request:
-    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
+    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','src/EzeeUI.Export/**','samples/EzeeUI.Export.Demo/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,8 @@ jobs:
           node-version: '24'
       - run: dotnet build samples/EzeeUI.Blazor.Demo -c Release
       - run: dotnet run --project tests/EzeeUI.Blazor.Tests -c Release
+      - run: dotnet build samples/EzeeUI.Export.Demo -c Release
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-dejavu-core
       - run: dotnet pack src/EzeeUI.Blazor -c Release -o artifacts
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: tests/EzeeUI.Blazor.Tests/browser
@@ -30,10 +32,17 @@ jobs:
         run: |
           ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build -c Release --project samples/EzeeUI.Blazor.Demo --urls http://127.0.0.1:5182 > blazor.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          EZEE_EXPORT_DEMO_MAX_ROWS=100 dotnet run --no-build -c Release --project samples/EzeeUI.Export.Demo > export.log 2>&1 &
+          backend=$!
+          trap 'kill "$pid" "$backend" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:5182/ > /dev/null && break; sleep 1; done
+          for i in {1..30}; do curl -sS http://127.0.0.1:5086/ > /dev/null && break; sleep 1; done
           cd tests/EzeeUI.Blazor.Tests/browser
-          EZEE_BLAZOR_SCREENSHOTS="${RUNNER_TEMP}/ezee-blazor" npm test
+          export EZEE_BLAZOR_SCREENSHOTS="${RUNNER_TEMP}/ezee-blazor"
+          export EZEE_BLAZOR_DOWNLOADS="${RUNNER_TEMP}/ezee-blazor-downloads"
+          npm test
+          node exports.mjs
+          python3 verify_exports.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,3 +50,4 @@ jobs:
           path: |
             ${{ runner.temp }}/ezee-blazor/*.png
             blazor.log
+            export.log
