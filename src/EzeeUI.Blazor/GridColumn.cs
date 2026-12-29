@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using EzeeUI.Core;
 using System.Globalization;
 
 namespace EzeeUI.Blazor;
@@ -7,6 +8,11 @@ namespace EzeeUI.Blazor;
 public sealed record GridColumn<TItem>(string Key, string Header, Func<TItem, object?> Value)
 {
     public bool Sortable { get; init; } = true;
+    public GridValueKind? FilterKind { get; init; }
+    // Null means all operators for this kind, [] means filtering unavailable.
+    public IReadOnlyList<GridFilterOperator>? FilterOperators { get; init; }
+    public IReadOnlyList<GridFilterOperator> AllowedOperators => FilterKind is { } kind
+        ? (FilterOperators ?? Enum.GetValues<GridFilterOperator>()).Where(o => GridFilter.Supports(kind,o)).Distinct().ToArray() : [];
     public Func<object?, string>? Formatter { get; init; }
     public RenderFragment<TItem>? Template { get; init; }
 

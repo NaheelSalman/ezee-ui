@@ -33,10 +33,10 @@
     private void ToggleCustom() { custom = !custom; selectionCount = 0; }
     private readonly GridColumn<Customer>[] customColumns =
     [
-        new("CustomerId","ID",c => c.CustomerId),
-        new("CustomerName","Customer",c => c.CustomerName),
-        new("City","Location",c => c.City),
-        new("NetTotal","Net amount",c => c.NetTotal) { Formatter = value => ((decimal)value!).ToString("C2",System.Globalization.CultureInfo.GetCultureInfo("en-US")) },
-        new("Active","Status",c => c.Active) { Template = c => @<span class="@(c.Active ? "pill success" : "pill neutral")">@(c.Active ? "Active" : "Inactive")</span> }
+        new("CustomerId","ID",c => c.CustomerId) { FilterKind=EzeeUI.Core.GridValueKind.Number },
+        new("CustomerName","Customer",c => c.CustomerName) { FilterKind=EzeeUI.Core.GridValueKind.Text },
+        new("City","Location",c => c.City) { FilterKind=EzeeUI.Core.GridValueKind.Text },
+        new("NetTotal","Net amount",c => c.NetTotal) { FilterKind=EzeeUI.Core.GridValueKind.Number, Formatter = value => ((decimal)value!).ToString("C2",System.Globalization.CultureInfo.GetCultureInfo("en-US")) },
+        new("Active","Status",c => c.Active) { FilterKind=EzeeUI.Core.GridValueKind.Boolean, Template = c => @<span class="@(c.Active ? "pill success" : "pill neutral")">@(c.Active ? "Active" : "Inactive")</span> }
     ];
 }

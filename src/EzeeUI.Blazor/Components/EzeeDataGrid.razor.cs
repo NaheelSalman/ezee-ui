@@ -12,6 +12,7 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
     [Parameter] public IEnumerable<string>? HiddenColumns { get; set; }
     /// <summary>Local: optional text-field allowlist. Remote: explicit fields enable search; the provider must enforce its own matching, indexed allowlist.</summary>
     [Parameter] public IReadOnlyList<string>? GlobalSearchFields { get; set; }
+    [Parameter] public IGridExportClient? ExportClient { get; set; }
     [Parameter] public int PageSize { get; set; } = 25;
     [Parameter] public IReadOnlyList<int> PageSizeOptions { get; set; } = [10, 25, 50, 100, 250];
     [Parameter] public string Label { get; set; } = "Data grid";
@@ -50,12 +51,19 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
         var refreshChanged = !Equals(RefreshKey,_previousRefreshKey);
         if (_query.SortKey is not null && !_columns.Any(c => c.Sortable && c.Key == _query.SortKey))
         {
-            _query = new GridQuery(0,_query.PageSize,null,SortDirection.Ascending,_query.Search);
+            _query = _query.WithSort(null!,SortDirection.Ascending);
             refreshChanged = true;
         }
-        if (!CanSearch && !string.IsNullOrEmpty(_query.Search))
+        var validFields = SearchFields;
+        var validFilters = _query.Filters.Where(f => _columns.Any(c => c.Key == f.ColumnKey && c.FilterKind == f.Kind && c.AllowedOperators.Contains(f.Operation))).ToArray();
+        if (!_query.SearchFields.SequenceEqual(validFields.Order(StringComparer.Ordinal),StringComparer.Ordinal) || (!CanSearch && _query.Search.Length > 0))
         {
-            _query = _query.WithSearch("");
+            _query = _query.WithSearch(CanSearch ? _query.Search : "",validFields);
+            refreshChanged = true;
+        }
+        if (validFilters.Length != _query.Filters.Count)
+        {
+            _query = _query.WithFilters(validFilters);
             refreshChanged = true;
         }
         if (!Selectable || sourceChanged) _selected.Clear();
@@ -74,7 +82,24 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
             await LoadRemoteAsync();
     }
 
-    private bool CanSearch => DataSource is null ? GlobalSearchFields is null || GlobalSearchFields.Count > 0 : GlobalSearchFields is { Count: > 0 };
+    private IReadOnlyList<string> SearchFields => _columns
+        .Where(c => c.FilterKind == GridValueKind.Text && (GlobalSearchFields?.Contains(c.Key,StringComparer.Ordinal) ?? DataSource is null))
+        .Select(c => c.Key).Take(16).ToArray();
+    private bool CanSearch => SearchFields.Count > 0;
+    private bool _filterOpen;
+    private bool _exportOpen;
+    private bool CanExport => ExportClient is not null && DataSource is not null && !Loading && !_loading && _error is null;
+    private GridQuery? _exportQuery;
+    private int _exportPageCount;
+    private void OpenExport()
+    {
+        if (!CanExport) return;
+        // Freeze the exact successfully rendered page/query, not an in-flight request.
+        _exportQuery = _page.Query;
+        _exportPageCount = _page.PageCount;
+        _exportOpen = true;
+    }
+    private Task ApplyFiltersAsync(IReadOnlyList<GridFilter> filters) => ChangeQueryAsync(_query.WithFilters(filters));
     private int ColumnSpan => Math.Max(1, _columns.Count + (Selectable ? 1 : 0));
     private IEnumerable<int> SizeOptions => PageSizeOptions.Where(s => s is >= 1 and <= 250)
         .Append(_query.PageSize).Distinct().Order();
@@ -119,7 +144,7 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
             }
             _selected.RemoveWhere(k => !keys.Contains(k));
         }
-        _page = GridModel<TItem>.LocalPage(data,_columns,_query,GlobalSearchFields);
+        _page = GridModel<TItem>.LocalPage(data,_columns,_query,SearchFields);
         _query = _page.Query;
     }
 
@@ -135,7 +160,7 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
     {
         if (!CanSearch) return Task.CompletedTask;
         var search = args.Value?.ToString() ?? "";
-        return ChangeQueryAsync(_query.WithSearch(search[..Math.Min(search.Length,512)]));
+        return ChangeQueryAsync(_query.WithSearch(search[..Math.Min(search.Length,512)],SearchFields));
     }
     private Task PageSizeChangedAsync(ChangeEventArgs args) =>
         int.TryParse(args.Value?.ToString(),NumberStyles.None,CultureInfo.InvariantCulture,out var size)

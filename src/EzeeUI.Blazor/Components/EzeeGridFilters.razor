@@ -1,0 +1,104 @@
+@namespace EzeeUI.Blazor
+@using EzeeUI.Core
+@typeparam TItem
+<section class="filter-panel" aria-label="Column filters">
+    <header><div><strong>Column filters</strong><p>Each applied condition narrows the matching records.</p></div><button type="button" @onclick="ResetAsync">Clear all filters</button></header>
+    <div class="fields">
+        @foreach (var draft in _drafts)
+        {
+            <div class="condition" @key="draft.Column.Key">
+                <label>@draft.Column.Header
+                    <select aria-label="@($"{draft.Column.Header} filter")" value="@draft.Operation" @onchange="args => ChangeOperation(draft,args)">
+                        <option value="">No filter</option>
+                        @foreach(var op in draft.Column.AllowedOperators)
+                        {
+                            <option value="@op">@Label(op)</option>
+                        }
+                    </select>
+                </label>
+                @if (draft.HasValue)
+                {
+                    @if (draft.Column.FilterKind == GridValueKind.Boolean)
+                    {
+                        <label>Value<select aria-label="@($"{draft.Column.Header} value")" @bind="draft.Value"><option value="true">Yes</option><option value="false">No</option></select></label>
+                    }
+                    else
+                    {
+                        <label>@(draft.Operation=="Between" ? "From" : "Value")
+                            <input aria-label="@($"{draft.Column.Header} value")" type="@InputType(draft.Column.FilterKind)" step="any" maxlength="512" @bind="draft.Value" />
+                        </label>
+                        @if (draft.Operation=="Between")
+                        {
+                            <label>To<input aria-label="@($"{draft.Column.Header} end value")" type="@InputType(draft.Column.FilterKind)" step="any" maxlength="512" @bind="draft.SecondValue" /></label>
+                        }
+                    }
+                }
+            </div>
+        }
+    </div>
+    <div class="actions">
+        <button type="button" class="primary" @onclick="ApplyAsync">Apply filters</button>
+        @if (_error is not null) { <span role="alert">@_error</span> }
+    </div>
+</section>
+@code {
+    [Parameter,EditorRequired] public IReadOnlyList<GridColumn<TItem>> Columns {get;set;} = [];
+    [Parameter,EditorRequired] public IReadOnlyList<GridFilter> Filters {get;set;} = [];
+    [Parameter] public EventCallback<IReadOnlyList<GridFilter>> Applied {get;set;}
+    private List<Draft> _drafts = [];
+    private string? _error;
+    private string _schema = "";
+    protected override void OnParametersSet()
+    {
+        var schema = string.Join("|",Columns.Where(c=>c.AllowedOperators.Count>0).Select(c=>c.Key+":"+c.FilterKind+":"+string.Join(",",c.AllowedOperators)));
+        if (_schema==schema) return;
+        _schema=schema;
+        _drafts=Columns.Where(c=>c.AllowedOperators.Count>0).Select(c =>
+        {
+            var f=Filters.FirstOrDefault(f=>f.ColumnKey==c.Key);
+            return new Draft(c,f?.Operation.ToString()??"",f?.Value??"",f?.SecondValue??"");
+        }).ToList();
+    }
+    private static string InputType(GridValueKind? kind) => kind switch { GridValueKind.Number=>"number", GridValueKind.Date=>"date", _=>"text" };
+    private static string Label(GridFilterOperator op) => op switch
+    {
+        GridFilterOperator.StartsWith=>"Starts with", GridFilterOperator.NotEquals=>"Not equal", GridFilterOperator.GreaterOrEqual=>"At least",
+        GridFilterOperator.LessOrEqual=>"At most", GridFilterOperator.IsNull=>"Is empty", GridFilterOperator.IsNotNull=>"Is not empty", _=>op.ToString()
+    };
+    private void ChangeOperation(Draft draft,ChangeEventArgs args)
+    {
+        draft.Operation=args.Value?.ToString()??"";
+        if(draft.Column.FilterKind==GridValueKind.Boolean && draft.Operation=="Equals")draft.Value="true";
+    }
+    private async Task ApplyAsync()
+    {
+        _error=null;
+        try
+        {
+            var result=new List<GridFilter>();
+            foreach(var draft in _drafts.Where(d=>!string.IsNullOrEmpty(d.Operation)))
+            {
+                if (!Enum.TryParse<GridFilterOperator>(draft.Operation,out var op) || !draft.Column.AllowedOperators.Contains(op)) throw new ArgumentException();
+                var value=draft.HasValue?draft.Value:null;
+                result.Add(new GridFilter(draft.Column.Key,draft.Column.FilterKind!.Value,op,value,op==GridFilterOperator.Between?draft.SecondValue:null));
+            }
+            if(result.Count>32)throw new ArgumentException();
+            await Applied.InvokeAsync(result);
+        }
+        catch(ArgumentException) { _error="Check your filter values and ranges. Up to 32 column filters are supported."; }
+    }
+    private async Task ResetAsync()
+    {
+        foreach(var draft in _drafts){draft.Operation="";draft.Value="";draft.SecondValue="";}
+        await Applied.InvokeAsync([]);
+        _error=null;
+    }
+    private sealed class Draft(GridColumn<TItem> column,string operation,string value,string secondValue)
+    {
+        public GridColumn<TItem> Column {get;}=column;
+        public string Operation {get;set;}=operation;
+        public string Value {get;set;}=value;
+        public string SecondValue {get;set;}=secondValue;
+        public bool HasValue => Operation is not ("" or "IsNull" or "IsNotNull");
+    }
+}
