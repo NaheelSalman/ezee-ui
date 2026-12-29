@@ -13,9 +13,9 @@ Ezee UI aims to give solo developers, freelancers and small teams a practical li
 | Package (planned registry identity) | Current source |
 |---|---|
 | `EzeeUI.Core` | Bounded page and sort/search query contracts, data provider interface; compiles for net45, net48 and net10.0. |
-| `EzeeUI.Wpf` | Native WPF EzeeDataGrid and EzeePagedDataGrid, local paging/search and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
+| `EzeeUI.Wpf` | Native WPF EzeeDataGrid and EzeePagedDataGrid, local and remote paging, typed filters, backend export and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
 | `ezee-ui-angular` | Standalone auto-column DataGrid, local, controlled remote or managed provider paging, selection, sortable columns and filtering; Angular 21 package build, typed filters, backend Excel/PDF export dialog and real Chromium smoke tests. |
-| `EzeeUI.Blazor` | .NET 10 Razor components, local/remote grid and form gallery. |
+| `EzeeUI.Blazor` | .NET 10 Razor components, local/remote grid, typed filters, backend exports and form gallery. |
 | `EzeeUI.Export` | Bounded ASP.NET backend export jobs, actual XLSX/PDF generation with progress, ownership and cancellation. |
 
 **Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native WPF gallery smoke and capture passed on a Windows runner; Angular 22.3.4 consumer smoke tests also pass with the built Angular 21 package. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
@@ -96,7 +96,7 @@ The demo includes a synthetic HTTP server and exercises the actual managed sourc
 
 ## Backend Excel and PDF export
 
-The Angular grid supports a pluggable export client with current-page, all-matching, or inclusive page-range scope and actual backend progress. See [Angular export](docs/angular-export.md) and [backend API](docs/export.md).
+The Angular, Blazor and WPF paged grids support pluggable export clients with current-page, all-matching, or inclusive page-range scope and actual backend progress. See [Angular export](docs/angular-export.md), [Blazor](docs/blazor.md), [WPF](docs/wpf-query-export.md) and [backend API](docs/export.md).
 
 ![Actual backend export progress](docs/images/ezee-export-progress.png)
 
@@ -105,9 +105,13 @@ The Angular grid supports a pluggable export client with current-page, all-match
 1. Original, accessible forms, buttons, input, toggles, dropdowns, numeric controls and dialogs.
 2. Extend the tested managed backend paging and selection with viewport virtualization, richer column options and keyboard support.
 3. Component gallery, docs, CI and tested preview packages.
-4. Blazor and WPF typed-filter/export parity; WinForms adapter and tested legacy Framework compatibility where feasible.
+4. WinForms adapter and tested legacy Framework compatibility where feasible.
 
 See [developer experience research](docs/DEVELOPER_EXPERIENCE_RESEARCH.md) for the evidence behind component defaults. Every release must have tests, versioned source, clear compatibility and release notes. No paywall for components and no claims of support until verified.
+
+## Preview packages
+
+The first candidate is `0.1.0-preview.1`. [Candidate package build and verification](docs/release-preview.md) creates actual local NuGet and npm archives with checksums and consumer tests; registry publishing is not configured yet.
 
 ## License
 

@@ -1,0 +1,83 @@
+name: Build release candidate packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-candidate.yml'
+      - 'scripts/stage-angular-release.mjs'
+      - 'scripts/verify-release-artifacts.py'
+      - 'tests/ReleaseConsumer/**'
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and pack .NET libraries on native Windows
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($test in @('Core', 'Blazor')) {
+            dotnet build "tests/EzeeUI.$test.Tests" -c Release -m:1 /p:UseSharedCompilation=false
+            dotnet run --project "tests/EzeeUI.$test.Tests" -c Release --no-build --no-restore
+          }
+          foreach ($package in @('Core', 'Wpf', 'Blazor', 'Export')) {
+            dotnet pack "src/EzeeUI.$package" -c Release -o artifacts/packages -m:1 /p:UseSharedCompilation=false
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build and test Angular
+        working-directory: web
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Pack the staged Angular library only
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/stage-angular-release.mjs
+          npm pack ./artifacts/angular-stage --pack-destination ./artifacts/packages --ignore-scripts
+      - name: Validate package contents and generate SHA-256 manifest
+        run: python scripts/verify-release-artifacts.py artifacts/packages
+      - name: Consume actual local NuGet candidates
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet restore tests/ReleaseConsumer --configfile tests/ReleaseConsumer/NuGet.Config --packages artifacts/consumer-cache
+          dotnet build tests/ReleaseConsumer -c Release --no-restore -m:1 /p:UseSharedCompilation=false
+          dotnet run --project tests/ReleaseConsumer -c Release -f net10.0 --no-restore --no-build
+          dotnet run --project tests/ReleaseConsumer -c Release -f net10.0-windows --no-restore --no-build
+      - name: Consume actual Angular tarball
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $consumer = 'artifacts/npm-consumer'
+          New-Item -ItemType Directory -Path $consumer
+          $archive = (Resolve-Path artifacts/packages/ezee-ui-angular-0.1.0-preview.1.tgz).Path
+          npm install --prefix $consumer --ignore-scripts --no-audit --no-fund $archive '@angular/common@21.2.28' '@angular/core@21.2.28' '@angular/compiler@21.2.28' 'rxjs@7.8.2' 'typescript@5.9.3'
+          Copy-Item tests/ReleaseConsumer/angular-smoke.* $consumer
+          node "$consumer/angular-smoke.mjs"
+          node "$consumer/node_modules/typescript/bin/tsc" --strict --skipLibCheck --noEmit --target ES2022 --module ESNext --moduleResolution bundler "$consumer/angular-smoke.ts"
+      - name: Upload package candidates for review (no publishing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezee-ui-preview-candidates
+          path: artifacts/packages/
+          if-no-files-found: error
+          retention-days: 14
