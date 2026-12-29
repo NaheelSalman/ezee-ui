@@ -18,4 +18,8 @@ Reject(()=>new GridQuery(0,251),"oversized page");
 Reject(()=>new GridQuery(int.MaxValue,250),"offset overflow");
 Reject(()=>new GridPage<int>(Enumerable.Range(0,26),100,new GridQuery()),"out-of-contract page");
 Reject(()=>new GridPage<int>(new[]{1,2},1,new GridQuery()),"out-of-contract total");
+Check(GridColumnDefaults.ShouldInfer("CustomerName",typeof(string)) && GridColumnDefaults.ShouldInfer("Balance",typeof(decimal?)),"scalar and nullable column types");
+Check(!GridColumnDefaults.ShouldInfer("PasswordHash",typeof(string)) && !GridColumnDefaults.ShouldInfer("ApiKey",typeof(string)),"obvious secret names excluded");
+Check(!GridColumnDefaults.ShouldInfer("Orders",typeof(object[])) && !GridColumnDefaults.ShouldInfer("Details",typeof(object)),"complex types excluded by default");
+Check(GridColumnDefaults.Humanize("HTTPStatusCode")=="HTTP Status Code" && GridColumnDefaults.Humanize("customer_name")=="Customer name","human-readable headers");
 Console.WriteLine($"{passed} checks passed.");

@@ -6,15 +6,17 @@ Ezee UI aims to give solo developers, freelancers and small teams a practical li
 
 > 🚧 **Early development:** no NuGet or npm releases yet. The public APIs may change. This repository is the initial foundation, not a production-ready component suite.
 
+![Actual Ezee UI Angular demo with automatically generated customer grid](docs/images/ezee-grid.png)
+
 ## Current foundation
 
 | Package (planned registry identity) | Current source |
 |---|---|
 | `EzeeUI.Core` | Bounded page and sort/search query contracts, data provider interface; compiles for net45, net48 and net10.0. |
-| `EzeeUI.Wpf` | Native WPF PageBar and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
-| `ezee-ui-angular` | Standalone paged data grid, controlled query and selection events, sortable columns and filtering; Angular 21 package build and TypeScript tests. |
+| `EzeeUI.Wpf` | Native WPF EzeeDataGrid with generated scalar columns, PageBar and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
+| `ezee-ui-angular` | Standalone auto-column DataGrid, local or controlled remote paging, selection events, sortable columns and filtering; Angular 21 package build, TypeScript tests and real Chromium demo smoke tests. |
 
-**Compilation is not runtime certification.** Native Windows UI smoke tests and Angular 21/22 consumer and browser tests are required before a public preview. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
+**Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native Windows UI smoke tests and Angular 22 consumer tests are still required before a public preview. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
 
 ## Try the source
 
@@ -28,6 +30,9 @@ cd web
 npm ci
 npm test
 npm run build
+# Real Chromium smoke tests of the built Angular package
+npx playwright install chromium
+npm run test:browser
 ```
 
 Local package generation (not published):
@@ -42,15 +47,25 @@ npm pack ./dist --dry-run
 
 ### WPF
 
-Merge either resource dictionary into `Application.Resources`, then use the native DataGrid style. Bind `PageBar.PageIndex`, `PageSize`, `TotalCount` and `Busy`; handle `PageRequested` in your data provider.
+Merge either resource dictionary into `Application.Resources`, then bind an EzeeDataGrid to your authorized dataset. Native sorting, automatic scalar columns and read-only virtualization are enabled. Ezee local WPF filter and integrated paging are planned; use PageBar with a provider for manual paging. Bind `PageBar.PageIndex`, `PageSize`, `TotalCount` and `Busy`; handle `PageRequested` in your data provider.
 
 ```xml
 <ResourceDictionary Source="pack://application:,,,/EzeeUI.Wpf;component/Themes/Light.xaml" />
 ```
 
+```xml
+<ezee:EzeeDataGrid ItemsSource="{Binding Customers}" />
+```
+
 ### Angular
 
-Import `EzeeDataGrid` from the built library. Supply rows, columns, a stable row key, total count, current query and loading state; handle `queryChange` to load that page from the application's API. Keep tenant scope, sort allowlists, limits and parameterized search on the server. Cancel obsolete requests and ignore stale responses.
+Import `EzeeDataGrid` from the built library. For complete local datasets, the only required input is `data`:
+
+```html
+<ezee-data-grid [data]="customers"></ezee-data-grid>
+```
+
+Automatic columns infer scalar fields from at most 250 rows and 32 keys, with readable headers; display-ineligible complex values and common secret-like keys are omitted. This is not access protection: provide only an authorized DTO. Optional schema and hidden columns let you override defaults. Local search and sort operate on the entire dataset before slicing a page. For controlled remote pages, supply rows, columns (recommended for a stable schema), a unique row key if selecting, total count, current query and loading state; handle `queryChange` to load that page from the application's API. Keep tenant scope, sort allowlists, limits and parameterized search on the server. Cancel obsolete requests and ignore stale responses.
 
 ## Roadmap
 
@@ -59,7 +74,7 @@ Import `EzeeDataGrid` from the built library. Supply rows, columns, a stable row
 3. Component gallery, docs, CI and tested preview packages.
 4. WinForms and Blazor adapters; tested legacy Framework compatibility where feasible.
 
-Every release must have tests, versioned source, clear compatibility and release notes. No paywall for components and no claims of support until verified.
+See [developer experience research](docs/DEVELOPER_EXPERIENCE_RESEARCH.md) for the evidence behind component defaults. Every release must have tests, versioned source, clear compatibility and release notes. No paywall for components and no claims of support until verified.
 
 ## License
 

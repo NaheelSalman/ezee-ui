@@ -5,3 +5,5 @@
 artifacts/
 .vscode/
 .vs/
+
+**/dist-demo/

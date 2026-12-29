@@ -1,0 +1,38 @@
+import '@angular/compiler';
+import {Component, provideZonelessChangeDetection, signal} from '@angular/core';
+import {bootstrapApplication} from '@angular/platform-browser';
+import {EzeeDataGrid} from '../dist/fesm2022/ezee-ui-angular.mjs';
+interface Customer {id:number;customerName:string;city:string;balance:number;active:boolean;password:string;}
+const names=['Salma Khan','Hamza Tariq','Amna Shah','Adeel Noor','Fatima Ali','Omar Khan','Noor Hussain','Mariam Ahmed','Bilal Rizvi','Zainab Malik'];
+const cities=['Karachi','Lahore','Dubai','Islamabad','Multan','Doha'];
+const seed=():Customer[]=>Array.from({length:70},(_,i)=>({id:i+1,customerName:i===43?'Target Customer':names[i%names.length]+' '+String(i+1).padStart(2,'0'),city:cities[i%cities.length],balance:Math.round((1+(i*7.21)%120)*100)/100,active:i%4!==0,password:'sample-not-for-display'}));
+@Component({
+ selector:'ezee-demo',
+ standalone:true,
+ imports:[EzeeDataGrid],
+ template:`
+ <div class="shell">
+ <aside><div class="brand">E<span>zee</span><small>UI</small></div><div class="nav-label">COMPONENTS</div><div class="nav-active">Data grid <span>01</span></div><div class="nav-item">Forms <span>Next</span></div><div class="nav-item">Overlays <span>Next</span></div><footer>MIT LICENSE<br/>Developer preview</footer></aside>
+ <main><header class="heading"><div><span class="eyebrow">DATA DISPLAY / GRID</span><h1>Data grid, made Ezee.</h1><p>Bind your data. Everything else is optional.</p></div><span class="tag">DEVELOPMENT PREVIEW</span></header>
+ <section class="sample"><span>YOUR ENTIRE TEMPLATE</span><code>&lt;ezee-data-grid [data]="customers"&gt;&lt;/ezee-data-grid&gt;</code></section>
+ <section class="card"><div class="card-title"><div><h2>Customers</h2><p>Synthetic customer data. Auto-generated columns, search, sort and pagination.</p></div><div class="actions"><button type="button" (click)="customers.set(seedRows())">Refresh dataset</button><button type="button" (click)="customers.set([])">Clear dataset</button><button type="button" (click)="custom.set(!custom())">{{custom() ? 'Use defaults' : 'Customize columns'}}</button></div></div>
+ @if(custom()){<ezee-data-grid [data]="customers()" [columns]="customColumns" [hiddenColumns]="['city']" [selectable]="true" [rowKey]="key" [selection]="selected()" (selectionChange)="selected.set($event)"></ezee-data-grid>} @else {<ezee-data-grid [data]="customers()"></ezee-data-grid>}
+ <div class="note">Inferred columns • Native table semantics • No caller-written header or row templates</div>
+ </section>
+ </main></div>`,
+})
+class Demo {
+ customers=signal<Customer[]>([]);
+ custom=signal(false);
+ selected=signal<readonly (string|number)[]>([]);
+ key=(customer:Customer)=>customer.id;
+ customColumns=[
+  {key:'id',header:'Customer ID',value:(customer:Customer)=>customer.id,sortable:true},
+  {key:'name',header:'Display Name',value:(customer:Customer)=>customer.customerName,sortable:true},
+  {key:'city',header:'City',value:(customer:Customer)=>customer.city,sortable:true},
+  {key:'amount',header:'USD Balance',value:(customer:Customer)=>'$'+customer.balance.toFixed(2),sortable:false}
+ ];
+ seedRows=seed;
+ constructor(){setTimeout(()=>this.customers.set(seed()),50);}
+}
+bootstrapApplication(Demo,{providers:[provideZonelessChangeDetection()]}).catch(error=>{console.error(error);});

@@ -5,23 +5,28 @@
   "type": "module",
   "scripts": {
     "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json",
-    "test": "node --test src/grid-query.test.ts"
+    "test": "node --test src/*.test.ts",
+    "demo:build": "npm run build && node demo/build.mjs",
+    "test:browser": "npm run demo:build && node demo/smoke.mjs"
   },
   "peerDependencies": {
-    "@angular/core": ">=21.0.0 <23.0.0",
-    "@angular/common": ">=21.0.0 <23.0.0"
+    "@angular/common": ">=21.0.0 <23.0.0",
+    "@angular/core": ">=21.0.0 <23.0.0"
   },
   "dependencies": {
     "tslib": "^2.8.1"
   },
   "devDependencies": {
-    "@angular/core": "21.2.28",
     "@angular/common": "21.2.28",
     "@angular/compiler": "21.2.28",
     "@angular/compiler-cli": "21.2.28",
+    "@angular/core": "21.2.28",
+    "@angular/platform-browser": "21.2.28",
+    "esbuild": "0.28.2",
     "ng-packagr": "21.2.7",
-    "typescript": "5.9.3",
-    "rxjs": "7.8.2"
+    "playwright": "1.62.1",
+    "rxjs": "7.8.2",
+    "typescript": "5.9.3"
   },
   "description": "Ezee UI Angular component development preview",
   "license": "MIT",
