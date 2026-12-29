@@ -1,0 +1,109 @@
+@namespace EzeeUI.Blazor
+@typeparam TItem
+<section class="ez-grid" aria-label="@Label">
+    <div class="ez-grid-toolbar">
+        <label class="ez-filter" for="@_searchId">
+            <span>Search</span>
+            <input id="@_searchId" type="search" maxlength="512" disabled="@(!CanSearch)" placeholder="@(CanSearch ? "Search records…" : "Search not configured")" value="@_query.Search" @onchange="SearchChangedAsync" />
+        </label>
+        <div class="ez-toolbar-actions">
+            @if (Selectable)
+            {
+                <span class="ez-selected" aria-live="polite">@_selected.Count selected</span>
+                <button type="button" class="ez-btn ez-quiet" disabled="@(_selected.Count == 0)" @onclick="ClearSelectionAsync">Clear selection</button>
+            }
+            <label for="@_sizeId">Rows per page
+                <select id="@_sizeId" value="@_query.PageSize" @onchange="PageSizeChangedAsync">
+                    @foreach (var size in SizeOptions)
+                    {
+                        <option value="@size">@size</option>
+                    }
+                </select>
+            </label>
+            @if (DataSource is not null)
+            {
+                <button type="button" class="ez-btn" @onclick="RefreshAsync">Refresh</button>
+            }
+        </div>
+    </div>
+    <div class="ez-grid-table-wrap" aria-busy="@((Loading || _loading).ToString().ToLowerInvariant())">
+        <table class="ez-grid-table">
+            <caption class="ez-visually-hidden">@Label</caption>
+            <thead>
+                <tr>
+                    @if (Selectable)
+                    {
+                        <th scope="col"><span class="ez-visually-hidden">Row selection</span></th>
+                    }
+                    @foreach (var col in _columns)
+                    {
+                        <th scope="col" aria-sort="@AriaSort(col)" @key="col.Key">
+                            @if (col.Sortable)
+                            {
+                                <button type="button" class="ez-sort" @onclick="() => SortAsync(col)">
+                                    @col.Header <span aria-hidden="true">@SortMark(col)</span>
+                                </button>
+                            }
+                            else
+                            {
+                                @col.Header
+                            }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @if (Loading || _loading)
+                {
+                    <tr><td class="ez-empty" colspan="@ColumnSpan">Loading records…</td></tr>
+                }
+                else if (_error is not null)
+                {
+                    <tr><td class="ez-empty ez-error" colspan="@ColumnSpan"><span role="alert">@_error</span></td></tr>
+                }
+                else if (_page.Items.Count == 0 || _columns.Count == 0)
+                {
+                    <tr><td class="ez-empty" colspan="@ColumnSpan">@(_columns.Count == 0 ? "No visible columns" : "No matching records")</td></tr>
+                }
+                else
+                {
+                    @for (var i = 0; i < _page.Items.Count; i++)
+                    {
+                        var row = _page.Items[i];
+                        <tr @key="RenderKey(row,i)" class="@(IsSelected(row) ? "ez-row-selected" : null)">
+                            @if (Selectable)
+                            {
+                                var key = RowKey!(row);
+                                <td class="ez-selection">
+                                    <input type="checkbox" aria-label="@($"Select row {key}")" checked="@_selected.Contains(key)"
+                                           @onchange="args => SelectAsync(key, args.Value is true)" />
+                                </td>
+                            }
+                            @foreach (var col in _columns)
+                            {
+                                <td @key="col.Key">
+                                    @if (col.Template is not null)
+                                    {
+                                        @col.Template(row)
+                                    }
+                                    else
+                                    {
+                                        @col.Text(row)
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="ez-grid-footer">
+        <span aria-live="polite" class="ez-grid-status">@Summary</span>
+        <nav aria-label="Grid pagination" class="ez-pager">
+            <button class="ez-btn" type="button" disabled="@(!CanPrevious)" @onclick="PreviousAsync" aria-label="Previous page">‹ Previous</button>
+            <span class="ez-page-marker">Page @(_page.TotalCount == 0 ? 0 : _page.Query.PageIndex + 1) of @_page.PageCount</span>
+            <button class="ez-btn" type="button" disabled="@(!CanNext)" @onclick="NextAsync" aria-label="Next page">Next ›</button>
+        </nav>
+    </div>
+</section>

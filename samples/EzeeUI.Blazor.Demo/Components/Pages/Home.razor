@@ -1,0 +1,42 @@
+@page "/"
+<PageTitle>Ezee UI · Data grid</PageTitle>
+<div class="eyebrow"><span class="status-dot"></span> BLAZOR COMPONENTS / DATA DISPLAY</div>
+<h1>Easy by default.<br class="mobile-break" /> Powerful when needed.</h1>
+<p class="lead">Bind a dataset to a single component. Columns, whole-dataset search, sorting and pagination just work.</p>
+<div class="demo-code"><span>YOUR ENTIRE TEMPLATE</span><code>&lt;EzeeDataGrid Items="customers" /&gt;</code></div>
+<section class="demo-card">
+    <header class="card-header">
+        <div><span class="card-kicker">LIVE DEMO</span><h2>Customer directory</h2><p>100 synthetic records. Native Blazor, no handwritten rows or headers.</p></div>
+        <div class="card-actions">
+            <EzeeButton Primary="false" OnClick="Refresh" data-testid="refresh">↻ Refresh dataset</EzeeButton>
+            <EzeeButton Primary="false" OnClick="ToggleCustom">@(custom ? "Use automatic columns" : "Customize columns")</EzeeButton>
+            <EzeeButton Primary="false" OnClick="Clear">Clear dataset</EzeeButton>
+        </div>
+    </header>
+    @if (custom)
+    {
+        <EzeeDataGrid Items="customers" Columns="customColumns" Selectable="true" RowKey="@(c => c.CustomerId.ToString())" SelectionChanged="keys => selectionCount = keys.Count" Label="Customized customers" />
+        <p class="helper" aria-live="polite">@selectionCount selected with stable row keys, across pages.</p>
+    }
+    else
+    {
+        <EzeeDataGrid Items="customers" Label="Customers" />
+    }
+</section>
+<div class="info-row"><div><strong>Automatic columns</strong><span>Scalar DTO fields, readable headings.</span></div><div><strong>100 records</strong><span>Search every row before paging.</span></div><div><strong>Customizable</strong><span>Format, hide, select or template columns.</span></div></div>
+@code {
+    private Customer[] customers = Customer.Create();
+    private bool custom;
+    private int selectionCount;
+    private void Refresh() => customers = Customer.Create();
+    private void Clear() => customers = [];
+    private void ToggleCustom() { custom = !custom; selectionCount = 0; }
+    private readonly GridColumn<Customer>[] customColumns =
+    [
+        new("CustomerId","ID",c => c.CustomerId),
+        new("CustomerName","Customer",c => c.CustomerName),
+        new("City","Location",c => c.City),
+        new("NetTotal","Net amount",c => c.NetTotal) { Formatter = value => ((decimal)value!).ToString("C2",System.Globalization.CultureInfo.GetCultureInfo("en-US")) },
+        new("Active","Status",c => c.Active) { Template = c => @<span class="@(c.Active ? "pill success" : "pill neutral")">@(c.Active ? "Active" : "Inactive")</span> }
+    ];
+}

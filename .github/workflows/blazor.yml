@@ -1,0 +1,43 @@
+name: Blazor gallery
+on:
+  push:
+    branches: [main, feature/blazor-gallery]
+    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
+  pull_request:
+    paths: ['src/EzeeUI.Blazor/**','src/EzeeUI.Core/**','samples/EzeeUI.Blazor.Demo/**','tests/EzeeUI.Blazor.Tests/**','.github/workflows/blazor.yml']
+permissions:
+  contents: read
+jobs:
+  blazor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: dotnet build samples/EzeeUI.Blazor.Demo -c Release
+      - run: dotnet run --project tests/EzeeUI.Blazor.Tests -c Release
+      - run: dotnet pack src/EzeeUI.Blazor -c Release -o artifacts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: tests/EzeeUI.Blazor.Tests/browser
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/EzeeUI.Blazor.Tests/browser
+      - name: Run browser smoke tests on the local gallery
+        shell: bash
+        run: |
+          ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build -c Release --project samples/EzeeUI.Blazor.Demo --urls http://127.0.0.1:5182 > blazor.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5182/ > /dev/null && break; sleep 1; done
+          cd tests/EzeeUI.Blazor.Tests/browser
+          EZEE_BLAZOR_SCREENSHOTS="${RUNNER_TEMP}/ezee-blazor" npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blazor-browser-evidence
+          path: |
+            ${{ runner.temp }}/ezee-blazor/*.png
+            blazor.log

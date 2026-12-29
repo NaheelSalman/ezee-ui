@@ -1,0 +1,8 @@
+/* Same default color/spacing tokens as design/tokens.json. Override CSS variables in the consumer theme. */
+:root,[data-ezee-theme=light]{--ezee-surface:#FFFFFF;--ezee-canvas:#F4F7FB;--ezee-text:#182A42;--ezee-muted:#536983;--ezee-border:#D3DFED;--ezee-accent:#2457C5;--ezee-accent-text:#FFFFFF;--ezee-focus:#2F68F0;--ezee-danger:#B42318;--ezee-radius-control:6px;--ezee-radius-panel:10px}
+[data-ezee-theme=dark]{--ezee-surface:#182432;--ezee-canvas:#101923;--ezee-text:#F1F5FA;--ezee-muted:#B4C4D5;--ezee-border:#40566D;--ezee-accent:#83A9FF;--ezee-accent-text:#101923;--ezee-focus:#B2C9FF;--ezee-danger:#FFA8A1}
+.ezee-input{font:inherit;color:var(--ezee-text);background:var(--ezee-surface);border:1px solid var(--ezee-border);border-radius:var(--ezee-radius-control);min-height:40px;padding:8px 12px;box-sizing:border-box}
+.ezee-input:focus-visible{outline:2px solid var(--ezee-focus);outline-offset:2px}
+.ezee-input:disabled{opacity:.6}
+.ezee-input.invalid{border-color:var(--ezee-danger)}
+.validation-message{color:var(--ezee-danger);font-size:13px}

@@ -1,0 +1,10 @@
+@namespace EzeeUI.Blazor
+<button @attributes="AdditionalAttributes" type="@Type" class="ez-control-button @(Primary ? "ez-primary" : "ez-secondary")" disabled="@Disabled" @onclick="OnClick">@ChildContent</button>
+@code {
+    [Parameter] public bool Primary { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string Type { get; set; } = "button";
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues=true)] public IReadOnlyDictionary<string,object>? AdditionalAttributes { get; set; }
+}
