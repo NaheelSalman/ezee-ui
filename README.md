@@ -2,7 +2,7 @@
 
 **Developer-friendly UI components. Free, open source, MIT-licensed.**
 
-Ezee UI aims to give solo developers, freelancers and small teams a practical library of high-quality controls for .NET desktop and Angular. Inspired by the developer experience of Telerik, Syncfusion, PrimeNG and shadcn, Ezee is an independent project with original code and its own design system.
+Ezee UI aims to give solo developers, freelancers and small teams a practical library of high-quality controls for .NET desktop, Angular and Blazor. Inspired by the developer experience of Telerik, Syncfusion, PrimeNG and shadcn, Ezee is an independent project with original code and its own design system.
 
 > 🚧 **Early development:** no NuGet or npm releases yet. The public APIs may change. This repository is the initial foundation, not a production-ready component suite.
 
@@ -13,10 +13,12 @@ Ezee UI aims to give solo developers, freelancers and small teams a practical li
 | Package (planned registry identity) | Current source |
 |---|---|
 | `EzeeUI.Core` | Bounded page and sort/search query contracts, data provider interface; compiles for net45, net48 and net10.0. |
-| `EzeeUI.Wpf` | Native WPF EzeeDataGrid with generated scalar columns, PageBar and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
-| `ezee-ui-angular` | Standalone auto-column DataGrid, local, controlled remote or managed provider paging, selection, sortable columns and filtering; Angular 21 package build, TypeScript tests and real Chromium demo smoke tests. |
+| `EzeeUI.Wpf` | Native WPF EzeeDataGrid and EzeePagedDataGrid, local paging/search and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
+| `ezee-ui-angular` | Standalone auto-column DataGrid, local, controlled remote or managed provider paging, selection, sortable columns and filtering; Angular 21 package build, typed filters, backend Excel/PDF export dialog and real Chromium smoke tests. |
+| `EzeeUI.Blazor` | .NET 10 Razor components, local/remote grid and form gallery. |
+| `EzeeUI.Export` | Bounded ASP.NET backend export jobs, actual XLSX/PDF generation with progress, ownership and cancellation. |
 
-**Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native Windows UI smoke tests and Angular 22 consumer tests are still required before a public preview. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
+**Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native WPF gallery smoke and capture passed on a Windows runner; Angular 22 consumer compatibility is not yet verified. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
 
 ## Try the source
 
@@ -47,7 +49,7 @@ npm pack ./dist --dry-run
 
 ### WPF
 
-Merge either resource dictionary into `Application.Resources`, then bind an EzeeDataGrid to your authorized dataset. Native sorting, automatic scalar columns and read-only virtualization are enabled. Ezee local WPF filter and integrated paging are planned; use PageBar with a provider for manual paging. Bind `PageBar.PageIndex`, `PageSize`, `TotalCount` and `Busy`; handle `PageRequested` in your data provider.
+Merge either resource dictionary into `Application.Resources`, then bind an EzeeDataGrid to your authorized dataset. Native sorting, automatic scalar columns and read-only virtualization are enabled. Use EzeePagedDataGrid for integrated local paging and allowlisted text search, or PageBar with a provider for manual remote paging. Bind `PageBar.PageIndex`, `PageSize`, `TotalCount` and `Busy`; handle `PageRequested` in your data provider.
 
 ```xml
 <ResourceDictionary Source="pack://application:,,,/EzeeUI.Wpf;component/Themes/Light.xaml" />
@@ -86,12 +88,24 @@ loadCustomers = async (query, signal) => {
 
 The demo includes a synthetic HTTP server and exercises the actual managed source with cancellation and retry, approved text-field search and typed per-column filters. [Read the query policy](docs/QUERY_POLICY.md) for the database index and authorization boundaries. Your production API must enforce authorization independently.
 
+## Native desktop and Blazor galleries
+
+![Actual native WPF gallery on Windows](docs/images/wpf-gallery-light.png)
+
+![Actual Blazor gallery](docs/images/ezee-blazor.png)
+
+## Backend Excel and PDF export
+
+The Angular grid supports a pluggable export client with current-page, all-matching, or inclusive page-range scope and actual backend progress. See [Angular export](docs/angular-export.md) and [backend API](docs/export.md).
+
+![Actual backend export progress](docs/images/ezee-export-progress.png)
+
 ## Roadmap
 
 1. Original, accessible forms, buttons, input, toggles, dropdowns, numeric controls and dialogs.
 2. Extend the tested managed backend paging and selection with viewport virtualization, richer column options and keyboard support.
 3. Component gallery, docs, CI and tested preview packages.
-4. WinForms and Blazor adapters; tested legacy Framework compatibility where feasible.
+4. Blazor and WPF typed-filter/export parity; WinForms adapter and tested legacy Framework compatibility where feasible.
 
 See [developer experience research](docs/DEVELOPER_EXPERIENCE_RESEARCH.md) for the evidence behind component defaults. Every release must have tests, versioned source, clear compatibility and release notes. No paywall for components and no claims of support until verified.
 

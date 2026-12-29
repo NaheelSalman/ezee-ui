@@ -4,6 +4,8 @@ import type {GridQuery, GridKey, GridFilter, GridFilterOperator} from './grid-qu
 import {inferColumns,localPage,displayCell} from './grid-local';
 import type {GridColumn} from './grid-local';
 import {GridRequestController} from './grid-source';
+import {EzeeGridExport} from './grid-export.component';
+import type {GridExportClient} from './grid-export';
 import type {GridSource} from './grid-source';
 export type {GridColumn} from './grid-local';
 type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
@@ -11,6 +13,7 @@ type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
 @Component({
  selector:'ezee-data-grid',
  standalone:true,
+ imports:[EzeeGridExport],
  changeDetection:ChangeDetectionStrategy.OnPush,
  template: `
  <section class="grid" [attr.aria-busy]="isBusy">
@@ -19,6 +22,7 @@ type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
    @if(searchFields.length){<label>Search <input type="search" [value]="searchDraft" [disabled]="busy" [attr.title]="'Search: '+searchFields.join(', ')" maxlength="512" (input)="search($event)" placeholder="Search text fields"/></label>}
    @if(filterColumns.length){<button type="button" [attr.aria-expanded]="showFilters" (click)="showFilters=!showFilters">Column filters @if(activeQuery.filters.length){({{activeQuery.filters.length}})}</button>}
   </div>
+  @if(exportClient){<ezee-grid-export [client]="exportClient" [query]="activeQuery" [totalCount]="viewTotal" [disabled]="isBusy"></ezee-grid-export>}
   <label>Rows per page <select [value]="activeQuery.pageSize" [disabled]="isBusy" (change)="size($event)">
   @for (n of pageSizes;track n){<option [value]="n">{{n}}</option>}
   </select></label>
@@ -97,6 +101,7 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
  @Input() rows:readonly T[]=[];
  /** Managed remote mode; supply only the provider, or controlled rows/query for greater control. */
  @Input() source:GridSource<T>|null=null;
+ @Input() exportClient:GridExportClient|null=null;
  @Input() rowKey:((row:T)=>GridKey)|null=null;
  @Input() query:GridQuery=createGridQuery();
  @Input() totalCount=0;

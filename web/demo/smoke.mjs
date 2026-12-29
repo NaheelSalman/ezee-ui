@@ -9,7 +9,7 @@ const root=resolve('dist-demo');
 const names=['Salma Khan','Hamza Tariq','Amna Shah','Adeel Noor','Fatima Ali','Omar Khan','Noor Hussain','Mariam Ahmed','Bilal Rizvi','Zainab Malik'];
 const cities=['Karachi','Lahore','Dubai','Islamabad','Multan','Doha'];
 const customers=Array.from({length:70},(_,i)=>({id:i+1,customerName:i===43?'Target Customer':names[i%names.length]+' '+String(i+1).padStart(2,'0'),city:cities[i%cities.length],balance:Math.round((1+(i*7.21)%120)*100)/100,active:i%4!==0}));
-const requests=[];let retryCount=0;
+const requests=[];const exportRequests=[];let retryCount=0;
 async function api(req,res){
  const u=new URL(req.url,'http://127.0.0.1');
  const page=Number(u.searchParams.get('pageIndex')),size=Number(u.searchParams.get('pageSize')),search=u.searchParams.get('search')??'',key=u.searchParams.get('sortKey')??'',direction=u.searchParams.get('direction')??'ascending';
@@ -28,8 +28,26 @@ async function api(req,res){
  if(key)items.sort((a,b)=>{const first=a[key],last=b[key];const result=typeof first==='number'&&typeof last==='number'?first-last:String(first).localeCompare(String(last));return direction==='descending'?-result:result;});
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:items.slice(page*size,(page+1)*size),totalCount:items.length}));
 }
+async function exportProxy(req,res){
+ const path=new URL(req.url,'http://127.0.0.1').pathname;
+ const allowed=path==='/api/export-demo/rows'||path==='/api/exports'||/^\/api\/exports\/[0-9a-fA-F-]{36}(?:\/download)?$/.test(path);
+ if(!allowed||!['GET','POST','DELETE'].includes(req.method)){res.writeHead(404).end();return;}
+ let body;
+ if(req.method==='POST'){
+  const chunks=[];let length=0;
+  for await(const chunk of req){length+=chunk.length;if(length>32768){res.writeHead(413).end();return;}chunks.push(chunk);}
+  body=Buffer.concat(chunks);exportRequests.push(JSON.parse(body.toString('utf8')));
+ }
+ const upstream=new URL(req.url,'http://127.0.0.1:5086');
+ const response=await fetch(upstream,{method:req.method,headers:{'X-Demo-Owner':'demo-alice',...(body?{'Content-Type':'application/json'}:{})},body});
+ res.statusCode=response.status;
+ for(const header of ['content-type','content-disposition']){const value=response.headers.get(header);if(value)res.setHeader(header,value);}
+ res.end(Buffer.from(await response.arrayBuffer()));
+}
+
 const server=createServer(async(req,res)=>{
  try{
+ if(process.env.EZEE_EXPORT_BROWSER==='1'&&req.url?.startsWith('/api/export')){await exportProxy(req,res);return;}
  if(req.url?.startsWith('/api/customers?')){await api(req,res);return;}
  const path=req.url==='/'?'index.html':req.url==='/app.js'?'app.js':null;
  if(!path){res.writeHead(404).end();return;}
@@ -140,6 +158,39 @@ try{
  const last=requests.at(-1);assert.deepEqual(last.filters,[{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
  const remoteFiltered=await grid.locator('tbody tr').all();assert.ok(remoteFiltered.length>0);for(const row of remoteFiltered){const v=Number(await row.locator('td').nth(3).textContent());assert.ok(v>=50&&v<=60);}
  checks.push('remote global search allowlist and typed column range are enforced by synthetic API');
+ if(process.env.EZEE_EXPORT_BROWSER==='1'){
+  await page.getByRole('button',{name:'Export demo'}).click();
+  await grid.getByRole('columnheader',{name:'Customer',exact:true}).waitFor();
+  await grid.getByText('Page 1 of 5 • 9 records',{exact:true}).waitFor();
+  await grid.getByRole('button',{name:'Next',exact:true}).click();
+  await grid.getByText('Page 2 of 5 • 9 records',{exact:true}).waitFor();
+  const openExport=async()=>{await grid.getByRole('button',{name:'Export…',exact:true}).click();await grid.getByRole('dialog',{name:'Export records'}).waitFor();return grid.getByRole('dialog',{name:'Export records'});};
+  let dialog=await openExport();await dialog.getByRole('button',{name:'Generate export'}).click();
+  await dialog.getByText('Ready to download').waitFor();
+  assert.equal(exportRequests.at(-1).scope,'current');assert.equal(exportRequests.at(-1).query.pageIndex,1);
+  let downloadPromise=page.waitForEvent('download');await dialog.getByRole('button',{name:'Download Excel'}).click();
+  let file=await downloadPromise;assert.equal(file.suggestedFilename(),'ezee-export.xlsx');let bytes=await readFile(await file.path());assert.equal(bytes.subarray(0,2).toString(),'PK');
+  checks.push('current-page export produces real downloadable XLSX from ASP.NET backend');
+  await dialog.getByRole('button',{name:'New export'}).click();await dialog.getByRole('radio',{name:'PDF (.pdf)',exact:true}).check();await dialog.getByRole('radio',{name:'Page range',exact:true}).check();
+  await dialog.getByRole('spinbutton',{name:'From page'}).fill('2');await dialog.getByRole('spinbutton',{name:'To page'}).fill('3');
+  if(process.env.EZEE_EXPORT_OPTIONS_SCREENSHOT)await page.screenshot({path:process.env.EZEE_EXPORT_OPTIONS_SCREENSHOT,fullPage:false});
+  await dialog.getByRole('button',{name:'Generate export'}).click();await dialog.getByText('Ready to download').waitFor();
+  assert.equal(exportRequests.at(-1).scope,'pageRange');assert.equal(exportRequests.at(-1).fromPage,2);assert.equal(exportRequests.at(-1).toPage,3);
+  downloadPromise=page.waitForEvent('download');await dialog.getByRole('button',{name:'Download PDF'}).click();file=await downloadPromise;bytes=await readFile(await file.path());assert.equal(bytes.subarray(0,4).toString(),'%PDF');
+  checks.push('inclusive page-range export produces real PDF from ASP.NET backend');
+  await dialog.getByRole('button',{name:'Close export dialog'}).click();
+  await grid.getByRole('combobox',{name:'Rows per page'}).selectOption('1');await grid.getByText('Page 1 of 9 • 9 records',{exact:true}).waitFor();
+  dialog=await openExport();await dialog.getByRole('button',{name:'New export'}).click();await dialog.getByRole('radio',{name:'Excel (.xlsx)',exact:true}).check();await dialog.getByRole('radio',{name:'All matching records (9)',exact:true}).check();
+  await dialog.getByRole('button',{name:'Generate export'}).click();
+  await dialog.getByRole('progressbar',{name:'Backend export progress'}).waitFor();assert.equal(exportRequests.at(-1).scope,'allMatching');
+  if(process.env.EZEE_EXPORT_PROGRESS_SCREENSHOT){
+   await page.waitForFunction(()=>{const p=document.querySelector('dialog[open] progress');return p&&p.hasAttribute('value')&&p.value>0&&p.value<p.max;});
+   await page.screenshot({path:process.env.EZEE_EXPORT_PROGRESS_SCREENSHOT,fullPage:false});
+  }
+  await dialog.getByText('Ready to download').waitFor();await dialog.getByText('9 / 9 rows',{exact:true}).waitFor();
+  if(process.env.EZEE_EXPORT_DONE_SCREENSHOT)await page.screenshot({path:process.env.EZEE_EXPORT_DONE_SCREENSHOT,fullPage:false});
+  checks.push('all matching records export displays actual backend progress and completed row count');
+ }
  assert.deepEqual(errors,[]);
  for(const c of checks)console.log('PASS '+c);
  console.log(checks.length+' browser checks passed; no page errors');

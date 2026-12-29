@@ -1,7 +1,7 @@
 name: WPF gallery (native visual smoke)
 on:
   push:
-    branches: [feature/wpf-gallery]
+    branches: [main, feature/wpf-gallery]
     paths:
       - 'samples/EzeeUI.Wpf.Gallery/**'
       - 'src/EzeeUI.Wpf/**'
