@@ -4,8 +4,25 @@ import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const root=resolve('dist-demo');
+const names=['Salma Khan','Hamza Tariq','Amna Shah','Adeel Noor','Fatima Ali','Omar Khan','Noor Hussain','Mariam Ahmed','Bilal Rizvi','Zainab Malik'];
+const cities=['Karachi','Lahore','Dubai','Islamabad','Multan','Doha'];
+const customers=Array.from({length:70},(_,i)=>({id:i+1,customerName:i===43?'Target Customer':names[i%names.length]+' '+String(i+1).padStart(2,'0'),city:cities[i%cities.length],balance:Math.round((1+(i*7.21)%120)*100)/100,active:i%4!==0}));
+const requests=[];let retryCount=0;
+async function api(req,res){
+ const u=new URL(req.url,'http://127.0.0.1');
+ const page=Number(u.searchParams.get('pageIndex')),size=Number(u.searchParams.get('pageSize')),search=u.searchParams.get('search')??'',key=u.searchParams.get('sortKey')??'',direction=u.searchParams.get('direction')??'ascending';
+ if(!Number.isInteger(page)||page<0||!Number.isInteger(size)||size<1||size>250||search.length>512||!['','id','customerName','city','balance','active'].includes(key)||!['ascending','descending'].includes(direction)){res.writeHead(400).end();return;}
+ requests.push({page,size,search,key,direction});
+ if(search==='slow')await new Promise(r=>setTimeout(r,600));
+ if(res.destroyed)return;
+ if(search==='retry'&&retryCount++===0){res.writeHead(503).end('Synthetic service error');return;}
+ const items=search==='retry'?[{id:71,customerName:'Retry succeeded',city:'Karachi',balance:3,active:true}]:customers.filter(c=>Object.values(c).some(v=>String(v).toLowerCase().includes(search.toLowerCase())));
+ if(key)items.sort((a,b)=>{const first=a[key],last=b[key];const result=typeof first==='number'&&typeof last==='number'?first-last:String(first).localeCompare(String(last));return direction==='descending'?-result:result;});
+ res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:items.slice(page*size,(page+1)*size),totalCount:items.length}));
+}
 const server=createServer(async(req,res)=>{
  try{
+ if(req.url?.startsWith('/api/customers?')){await api(req,res);return;}
  const path=req.url==='/'?'index.html':req.url==='/app.js'?'app.js':null;
  if(!path){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',path.endsWith('.js')?'text/javascript':'text/html');
@@ -30,10 +47,13 @@ try{
  await grid.getByRole('combobox').selectOption('10');
  await page.waitForFunction(()=>document.querySelectorAll('tbody tr').length===10);
  await grid.getByRole('button',{name:'Next',exact:true}).click();
+ await grid.getByText('Page 2 of 7 • 70 records',{exact:true}).waitFor();
  assert.equal(await grid.locator('tbody tr').first().locator('td').first().textContent(),'11');
  checks.push('page size and next-page controls operate without consumer wiring');
  await grid.getByRole('button',{name:'Id',exact:true}).click();
+ await grid.locator('th[aria-sort=ascending]').waitFor();
  await grid.getByRole('button',{name:'Id',exact:true}).click();
+ await grid.locator('th[aria-sort=descending]').waitFor();
  assert.equal(await grid.locator('tbody tr').first().locator('td').first().textContent(),'70');
  checks.push('sort operates across complete dataset, not only visible page');
  const filter=grid.getByRole('searchbox');await filter.fill('Target Customer');await filter.press('Tab');
@@ -54,9 +74,38 @@ try{
  assert.match((await grid.locator('tbody tr').first().locator('td').last().textContent())??'',/^\$\d+\.\d{2}$/);
  const first=grid.locator('tbody tr').first().getByRole('checkbox');
  await first.check();assert.equal(await first.isChecked(),true);
- await grid.getByRole('button',{name:'Next',exact:true}).click();await grid.getByRole('button',{name:'Previous',exact:true}).click();
- assert.equal(await grid.locator('tbody tr').first().getByRole('checkbox').isChecked(),true);
+ await grid.getByRole('button',{name:'Next',exact:true}).click();await grid.getByText('Page 2 of 3 • 70 records',{exact:true}).waitFor();await grid.getByRole('button',{name:'Previous',exact:true}).click();await grid.getByText('Page 1 of 3 • 70 records',{exact:true}).waitFor();
+ await grid.getByRole('checkbox',{name:'Select row 1',exact:true}).waitFor();assert.equal(await grid.getByRole('checkbox',{name:'Select row 1',exact:true}).isChecked(),true);
  checks.push('optional column schema, hidden field, formatter and stable selection work');
+ await page.getByRole('button',{name:'Remote data'}).click();
+ await grid.getByRole('columnheader',{name:'Customer Name'}).waitFor();
+ await grid.getByText('Page 1 of 3 • 70 records',{exact:true}).waitFor();
+ assert.equal(requests.length,1);
+ await grid.getByRole('button',{name:'Next',exact:true}).click();
+ await grid.getByText('Page 2 of 3 • 70 records',{exact:true}).waitFor();
+ assert.equal(requests.length,2);
+ assert.equal(await grid.locator('tbody tr').first().locator('td').first().textContent(),'26');
+ checks.push('managed remote source makes exactly one HTTP request per page and supplies total');
+ if(process.env.EZEE_REMOTE_SCREENSHOT){
+  await grid.getByRole('combobox').selectOption('10');
+  await grid.getByText('Page 1 of 7 • 70 records',{exact:true}).waitFor();
+  await page.screenshot({path:process.env.EZEE_REMOTE_SCREENSHOT,fullPage:false});
+ }
+ const remoteFilter=grid.getByRole('searchbox');
+ await remoteFilter.fill('slow');
+ await page.waitForFunction(()=>document.querySelector('ezee-data-grid section')?.getAttribute('aria-busy')==='true');
+ await remoteFilter.fill('Target Customer');
+ await grid.getByText('Target Customer',{exact:true}).waitFor();
+ await new Promise(r=>setTimeout(r,700));
+ assert.equal(await grid.locator('tbody tr').count(),1);
+ assert.equal(await grid.getByText('Target Customer',{exact:true}).count(),1);
+ checks.push('remote filter debounced and out-of-order response cannot replace latest result');
+ await remoteFilter.fill('retry');
+ await grid.getByRole('alert').waitFor();
+ await grid.getByRole('button',{name:'Retry',exact:true}).click();
+ await grid.getByText('Retry succeeded',{exact:true}).waitFor();
+ assert.equal(requests.filter(x=>x.search==='retry').length,2);
+ checks.push('remote failure is sanitized and explicit retry recovers');
  assert.deepEqual(errors,[]);
  for(const c of checks)console.log('PASS '+c);
  console.log(checks.length+' browser checks passed; no page errors');

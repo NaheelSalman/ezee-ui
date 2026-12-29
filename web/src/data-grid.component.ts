@@ -1,8 +1,10 @@
-import {Component, Input, Output, EventEmitter, ChangeDetectionStrategy, OnChanges, SimpleChanges} from '@angular/core';
+import {Component, Input, Output, EventEmitter, ChangeDetectionStrategy, ChangeDetectorRef, OnDestroy, OnChanges, SimpleChanges, inject} from '@angular/core';
 import {createGridQuery, pageCount, changePage, changeSort, changeSearch, changePageSize} from './grid-query';
 import type {GridQuery, GridKey} from './grid-query';
 import {inferColumns,localPage,displayCell} from './grid-local';
 import type {GridColumn} from './grid-local';
+import {GridRequestController} from './grid-source';
+import type {GridSource} from './grid-source';
 export type {GridColumn} from './grid-local';
 
 @Component({
@@ -10,37 +12,37 @@ export type {GridColumn} from './grid-local';
  standalone:true,
  changeDetection:ChangeDetectionStrategy.OnPush,
  template: `
- <section class="grid" [attr.aria-busy]="busy">
+ <section class="grid" [attr.aria-busy]="isBusy">
  <header class="toolbar">
-  <label>Filter <input type="search" [value]="activeQuery.search" [disabled]="busy" maxlength="512" (change)="search($event)" placeholder="Filter records"/></label>
-  <label>Rows per page <select [value]="activeQuery.pageSize" [disabled]="busy" (change)="size($event)">
+  <label>Filter <input type="search" [value]="searchDraft" [disabled]="busy" maxlength="512" (input)="search($event)" placeholder="Filter records"/></label>
+  <label>Rows per page <select [value]="activeQuery.pageSize" [disabled]="isBusy" (change)="size($event)">
   @for (n of pageSizes;track n){<option [value]="n">{{n}}</option>}
   </select></label>
  </header>
- @if(error){<p class="error" role="alert">{{error}}</p>}
+ @if(displayError){<p class="error" role="alert">{{displayError}} @if(source && data===null){<button type="button" (click)="refresh()">Retry</button>}</p>}
  <div class="table-wrap">
  <table>
  <thead><tr>
  @if(canSelect){<th scope="col"><span class="sr-only">Selection</span></th>}
  @for (column of viewColumns;track column.key){
  <th scope="col" [attr.aria-sort]="sortLabel(column)">
- @if(column.sortable){<button type="button" (click)="sort(column.key)" [disabled]="busy">{{column.header}} @if(activeQuery.sortKey===column.key){<span aria-hidden="true">{{activeQuery.direction==='ascending'?'↑':'↓'}}</span>}</button>}@else { <span>{{column.header}}</span> }
+ @if(column.sortable){<button type="button" (click)="sort(column.key)" [disabled]="isBusy">{{column.header}} @if(activeQuery.sortKey===column.key){<span aria-hidden="true">{{activeQuery.direction==='ascending'?'↑':'↓'}}</span>}</button>}@else { <span>{{column.header}}</span> }
  </th>}
  </tr></thead>
  <tbody>
  @for(row of viewRows;track trackRow(row,$index)){
  <tr>
- @if(canSelect){<td><input type="checkbox" [checked]="selection.includes(selectionKey(row))" [disabled]="busy" [attr.aria-label]="'Select row '+selectionKey(row)" (change)="toggle(selectionKey(row))"/></td>}
+ @if(canSelect){<td><input type="checkbox" [checked]="selection.includes(selectionKey(row))" [disabled]="isBusy" [attr.aria-label]="'Select row '+selectionKey(row)" (change)="toggle(selectionKey(row))"/></td>}
  @for(column of viewColumns;track column.key){<td>{{display(column.value(row))}}</td>}
  </tr>
- }@empty{<tr><td [attr.colspan]="emptyColspan">{{busy?'Loading records…':'No records found'}}</td></tr>}
+ }@empty{<tr><td [attr.colspan]="emptyColspan">{{isBusy?'Loading records…':'No records found'}}</td></tr>}
  </tbody>
  </table>
  </div>
  <footer class="toolbar">
  <span aria-live="polite">{{status}}</span>
- <div class="pager"><button type="button" [disabled]="busy||activeQuery.pageIndex===0" (click)="page(activeQuery.pageIndex-1)">Previous</button>
- <button type="button" [disabled]="busy||activeQuery.pageIndex+1>=pages" (click)="page(activeQuery.pageIndex+1)">Next</button></div>
+ <div class="pager"><button type="button" [disabled]="isBusy||activeQuery.pageIndex===0" (click)="page(activeQuery.pageIndex-1)">Previous</button>
+ <button type="button" [disabled]="isBusy||activeQuery.pageIndex+1>=pages" (click)="page(activeQuery.pageIndex+1)">Next</button></div>
  </footer>
  </section>`,
  styles:[`
@@ -54,7 +56,7 @@ export type {GridColumn} from './grid-local';
  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
  `]
 })
-export class EzeeDataGrid<T> implements OnChanges {
+export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
  /** Complete in-memory dataset. Set this instead of rows for automatic local paging/filtering. */
  @Input() data:readonly T[]|null=null;
  /** Optional schema; defaults to inferred safe scalar fields. */
@@ -62,6 +64,8 @@ export class EzeeDataGrid<T> implements OnChanges {
  @Input() hiddenColumns:readonly string[]=[];
  /** Controlled remote page. */
  @Input() rows:readonly T[]=[];
+ /** Managed remote mode; supply only the provider, or controlled rows/query for greater control. */
+ @Input() source:GridSource<T>|null=null;
  @Input() rowKey:((row:T)=>GridKey)|null=null;
  @Input() query:GridQuery=createGridQuery();
  @Input() totalCount=0;
@@ -73,40 +77,88 @@ export class EzeeDataGrid<T> implements OnChanges {
  @Output() queryChange=new EventEmitter<GridQuery>();
  @Output() selectionChange=new EventEmitter<readonly GridKey[]>();
  private localQuery:GridQuery=createGridQuery();
+ private managedQuery:GridQuery=createGridQuery();
+ private managedRows:readonly T[]=[];
+ private managedTotal=0;
+ private managedKeys:readonly GridColumn<T>[]=[];
+ private managedBusy=false;
+ private managedError='';
+ private readonly loader=new GridRequestController<T>();
+ private readonly cd=inject(ChangeDetectorRef);
+ private searchTimer:ReturnType<typeof setTimeout>|null=null;
+ private sequence=0;
+ private destroyed=false;
+ searchDraft='';
  viewColumns:readonly GridColumn<T>[]=[];
  viewRows:readonly T[]=[];
  viewTotal=0;
  activeQuery:GridQuery=createGridQuery();
  readonly display=displayCell;
+ get isBusy():boolean{return this.busy||(this.source!==null&&this.data===null&&this.managedBusy);}
+ get displayError():string{return this.error||(this.source!==null&&this.data===null?this.managedError:'');}
  get canSelect():boolean{return this.selectable&&this.rowKey!==null;}
  get emptyColspan():number{return Math.max(1,this.viewColumns.length+(this.canSelect?1:0));}
  ngOnChanges(changes:SimpleChanges):void{
+  if(changes['source']||changes['data']){this.loader.reset();this.sequence++;this.managedRows=[];this.managedKeys=[];this.managedTotal=0;this.managedBusy=false;this.managedError='';this.clearSearchTimer();}
   if(this.data!==null&&changes['query'])this.localQuery=createGridQuery(this.query);
-  this.recompute();
+  if(this.data===null&&this.source!==null&&(changes['source']||changes['data']||changes['query'])){
+   this.managedQuery=createGridQuery(this.query);
+   this.searchDraft=this.managedQuery.search;
+   void this.fetchManaged(this.managedQuery);
+  }else this.recompute();
  }
+ ngOnDestroy():void{this.destroyed=true;this.sequence++;this.clearSearchTimer();this.loader.reset();}
+ private clearSearchTimer():void{if(this.searchTimer!==null){clearTimeout(this.searchTimer);this.searchTimer=null;}}
  private recompute():void{
-  const source=this.data??this.rows;
+  const managed=this.data===null&&this.source!==null;
+  const source=this.data??(managed?this.managedRows:this.rows);
   const hidden=new Set(this.hiddenColumns);
-  this.viewColumns=this.columns===null?inferColumns(source,this.hiddenColumns):this.columns.filter(c=>!hidden.has(c.key));
+  const inferred=managed?(this.managedKeys.length?this.managedKeys:inferColumns(source)):inferColumns(source);
+  this.viewColumns=(this.columns??inferred).filter(c=>!hidden.has(c.key));
   if(this.data!==null){
    const result=localPage(this.data,this.viewColumns,this.localQuery);
    this.viewRows=result.items;this.viewTotal=result.totalCount;this.localQuery=result.query;this.activeQuery=result.query;
+  }else if(managed){
+   this.viewRows=this.managedRows;this.viewTotal=this.managedTotal;this.activeQuery=this.managedQuery;
   }else{
    this.viewRows=this.rows;this.viewTotal=this.totalCount;this.activeQuery=this.query;
   }
+  if(this.searchTimer===null)this.searchDraft=this.activeQuery.search;
  }
+ private async fetchManaged(query:GridQuery,force=false,reconciled=false):Promise<void>{
+  const source=this.source;if(!source||this.data!==null||this.destroyed)return;
+  const ownSequence=++this.sequence;
+  this.managedQuery=query;this.managedBusy=true;this.managedError='';this.managedRows=[];this.recompute();this.cd.markForCheck();
+  const result=await this.loader.load(source,query,force);
+  if(this.destroyed||ownSequence!==this.sequence||this.source!==source||this.data!==null||result.state==='stale')return;
+  if(result.state==='error'){this.managedError=result.message;this.managedBusy=false;this.managedTotal=0;this.recompute();this.cd.markForCheck();return;}
+  const pages=pageCount(query,result.page.totalCount);
+  if(!reconciled&&query.pageIndex>Math.max(0,pages-1)){await this.fetchManaged(changePage(query,Math.max(0,pages-1)),false,true);return;}
+  this.managedRows=result.page.items;this.managedTotal=result.page.totalCount;
+  if(!this.managedKeys.length)this.managedKeys=inferColumns(this.managedRows);
+  this.managedBusy=false;this.recompute();this.cd.markForCheck();
+ }
+ refresh():void{if(this.source&&this.data===null)void this.fetchManaged(this.managedQuery,true);}
  get pages():number{return pageCount(this.activeQuery,this.viewTotal);}
- get status():string{return this.busy?'Loading…':this.viewTotal===0?'0 records':`Page ${this.activeQuery.pageIndex+1} of ${this.pages} • ${this.viewTotal} records`;}
+ get status():string{return this.isBusy?'Loading…':this.viewTotal===0?'0 records':`Page ${this.activeQuery.pageIndex+1} of ${this.pages} • ${this.viewTotal} records`;}
  trackRow(row:T,index:number):unknown{return this.rowKey?this.rowKey(row):row!==null&&typeof row==='object'?row:index;}
  selectionKey(row:T):GridKey{return this.rowKey!(row);}
  sortLabel(column:GridColumn<T>):'none'|'ascending'|'descending'|null{return !column.sortable?null:this.activeQuery.sortKey===column.key?this.activeQuery.direction:'none';}
  private request(q:GridQuery):void{
   if(this.data!==null){this.localQuery=q;this.recompute();this.queryChange.emit(this.activeQuery);}
+  else if(this.source!==null){this.queryChange.emit(q);void this.fetchManaged(q);}
   else this.queryChange.emit(q);
  }
  sort(key:string):void{if(!this.busy)this.request(changeSort(this.activeQuery,key,this.activeQuery.sortKey===key&&this.activeQuery.direction==='ascending'?'descending':'ascending'));}
  page(index:number):void{if(!this.busy&&index>=0&&index<this.pages)this.request(changePage(this.activeQuery,index));}
  size(event:Event):void{if(!this.busy)this.request(changePageSize(this.activeQuery,Number((event.target as HTMLSelectElement).value)));}
- search(event:Event):void{if(!this.busy)this.request(changeSearch(this.activeQuery,(event.target as HTMLInputElement).value));}
+ search(event:Event):void{
+  if(this.busy)return;
+  const value=(event.target as HTMLInputElement).value;
+  this.searchDraft=value;this.clearSearchTimer();
+  if(this.source!==null&&this.data===null){
+   this.searchTimer=setTimeout(()=>{this.searchTimer=null;this.request(changeSearch(this.activeQuery,value));},250);
+  }else this.request(changeSearch(this.activeQuery,value));
+ }
  toggle(key:GridKey):void{if(!this.busy&&this.canSelect)this.selectionChange.emit(this.selection.includes(key)?this.selection.filter(x=>x!==key):[...this.selection,key]);}
 }

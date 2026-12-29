@@ -14,7 +14,7 @@ Ezee UI aims to give solo developers, freelancers and small teams a practical li
 |---|---|
 | `EzeeUI.Core` | Bounded page and sort/search query contracts, data provider interface; compiles for net45, net48 and net10.0. |
 | `EzeeUI.Wpf` | Native WPF EzeeDataGrid with generated scalar columns, PageBar and virtualized DataGrid styles for light/dark themes; compiles for net48 and net10.0-windows. |
-| `ezee-ui-angular` | Standalone auto-column DataGrid, local or controlled remote paging, selection events, sortable columns and filtering; Angular 21 package build, TypeScript tests and real Chromium demo smoke tests. |
+| `ezee-ui-angular` | Standalone auto-column DataGrid, local, controlled remote or managed provider paging, selection, sortable columns and filtering; Angular 21 package build, TypeScript tests and real Chromium demo smoke tests. |
 
 **Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native Windows UI smoke tests and Angular 22 consumer tests are still required before a public preview. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
 
@@ -65,12 +65,30 @@ Import `EzeeDataGrid` from the built library. For complete local datasets, the o
 <ezee-data-grid [data]="customers"></ezee-data-grid>
 ```
 
-Automatic columns infer scalar fields from at most 250 rows and 32 keys, with readable headers; display-ineligible complex values and common secret-like keys are omitted. This is not access protection: provide only an authorized DTO. Optional schema and hidden columns let you override defaults. Local search and sort operate on the entire dataset before slicing a page. For controlled remote pages, supply rows, columns (recommended for a stable schema), a unique row key if selecting, total count, current query and loading state; handle `queryChange` to load that page from the application's API. Keep tenant scope, sort allowlists, limits and parameterized search on the server. Cancel obsolete requests and ignore stale responses.
+Automatic columns infer scalar fields from at most 250 rows and 32 keys, with readable headers; display-ineligible complex values and common secret-like keys are omitted. This is not access protection: provide only an authorized DTO. Optional schema and hidden columns let you override defaults. Local search and sort operate on the entire dataset before slicing a page. For controlled remote pages, supply rows, columns (recommended for a stable schema), a unique row key if selecting, total count, current query and loading state; handle `queryChange` to load that page from the application's API. Keep tenant scope, sort allowlists, limits and parameterized search on the server. Alternatively give Ezee an asynchronous source callback. Ezee owns the requests, normalizes and coalesces duplicate queries, debounces search, aborts superseded requests, ignores stale responses and presents loading/error/retry states:
+
+```html
+<ezee-data-grid [source]="loadCustomers"></ezee-data-grid>
+```
+
+```ts
+loadCustomers = async (query, signal) => {
+  const params = new URLSearchParams({
+    pageIndex: String(query.pageIndex), pageSize: String(query.pageSize),
+    sortKey: query.sortKey ?? '', direction: query.direction, search: query.search
+  });
+  const response = await fetch('/api/customers?' + params, { signal });
+  if (!response.ok) throw new Error('Request failed');
+  return response.json(); // { items, totalCount } for the full filtered result
+};
+```
+
+The demo includes a synthetic HTTP server and exercises the actual managed source with cancellation and retry. Your production API must enforce authorization independently.
 
 ## Roadmap
 
 1. Original, accessible forms, buttons, input, toggles, dropdowns, numeric controls and dialogs.
-2. DataGrid page-size control, real lazy backend fetching, viewport virtualization, selection and keyboard support, resilient loading/error states.
+2. Extend the tested managed backend paging and selection with viewport virtualization, richer column options and keyboard support.
 3. Component gallery, docs, CI and tested preview packages.
 4. WinForms and Blazor adapters; tested legacy Framework compatibility where feasible.
 
