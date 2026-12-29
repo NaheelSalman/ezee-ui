@@ -8,6 +8,11 @@ on:
       - 'scripts/stage-angular-release.mjs'
       - 'scripts/verify-release-artifacts.py'
       - 'tests/ReleaseConsumer/**'
+      - 'src/**'
+      - 'web/src/**'
+      - 'web/package.json'
+      - 'web/package-lock.json'
+      - 'web/ng-package.json'
 permissions:
   contents: read
 jobs:
