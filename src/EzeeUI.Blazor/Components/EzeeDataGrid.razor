@@ -40,7 +40,7 @@
     }
     @if (ExportClient is not null && _exportQuery is not null)
     {
-        <EzeeGridExport Client="ExportClient" Query="_exportQuery" PageCount="_exportPageCount" Visible="_exportOpen" Closed="() => _exportOpen = false" />
+        <EzeeGridExport Client="ExportClient" Query="_exportQuery" PageCount="_exportPageCount" PollIntervalMilliseconds="ExportPollIntervalMilliseconds" Visible="_exportOpen" Closed="() => _exportOpen = false" />
     }
     <div class="ez-grid-table-wrap" aria-busy="@((Loading || _loading).ToString().ToLowerInvariant())">
         <table class="ez-grid-table">

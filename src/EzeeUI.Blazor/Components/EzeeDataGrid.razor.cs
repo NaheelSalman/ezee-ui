@@ -13,6 +13,7 @@ public partial class EzeeDataGrid<TItem> : ComponentBase, IDisposable
     /// <summary>Local: optional text-field allowlist. Remote: explicit fields enable search; the provider must enforce its own matching, indexed allowlist.</summary>
     [Parameter] public IReadOnlyList<string>? GlobalSearchFields { get; set; }
     [Parameter] public IGridExportClient? ExportClient { get; set; }
+    [Parameter] public int ExportPollIntervalMilliseconds { get; set; } = 350;
     [Parameter] public int PageSize { get; set; } = 25;
     [Parameter] public IReadOnlyList<int> PageSizeOptions { get; set; } = [10, 25, 50, 100, 250];
     [Parameter] public string Label { get; set; } = "Data grid";

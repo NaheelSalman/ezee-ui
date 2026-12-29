@@ -105,7 +105,7 @@ Use the same backend provider and field mapping for displayed rows and generated
 A custom `IGridExportClient` adapter may be supplied. The panel freezes the
 successfully displayed query, then chooses current page, all matching records, or
 inclusive one-based page range. Actual queued/running/processed/total/completed
-statuses come from the server; unknown total is indeterminate. Cancellation is
+statuses come from the server; unknown total is indeterminate. If polling disconnects, the known job remains active: retry its status or request cancellation instead of submitting a second job. The default polling interval is 350 ms (bounded 120–5000 ms); the synthetic gallery uses 120 ms for its tiny dataset. Cancellation is
 an explicit request and polling continues until terminal status. Closing the
 panel does not cancel a running job; navigating away stops client polling, not
 necessarily generation. The preview download adapter caps files at 64 MiB and

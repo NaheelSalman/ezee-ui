@@ -13,6 +13,7 @@ def ids(file):
 assert ids("current.xlsx")==[6,7,8]
 assert ids("all.xlsx")==[3,4,5,6,7,8,9]
 assert ids("range.xlsx")==[6,7,8,9]
+assert ids("recovered.xlsx")==list(range(1,10))
 pdf=subprocess.check_output(["pdftotext",str(root/"all.pdf"),"-"],text=True)
 assert "END-OF-NOTE" in pdf and "Customer 9" in pdf
 print("PASS exact XLSX row IDs for all three scopes; PDF contains full long note and final record")

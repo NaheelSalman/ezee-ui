@@ -78,6 +78,18 @@ try{
  await page.getByRole("button",{name:"Cancel export"}).click();
  await text(page.getByRole("status"),"Export cancelled");
  console.log("PASS actual backend progress and cancellation");
+ await page.goto(base+"/exports?failStatusOnce=true");await status("of 9 records");
+ await page.getByRole("button",{name:"Export",exact:true}).click();await scope("All matching records");
+ await page.getByRole("button",{name:"Generate export"}).click();
+ await text(page.getByRole("alert"),"Status connection lost");
+ assert.equal(await page.getByRole("button",{name:"Generate export"}).count(),0);
+ await page.getByRole("button",{name:"Retry status"}).click();
+ await text(page.getByRole("status"),"Export ready");
+ const retry=page.waitForEvent("download");await page.getByRole("button",{name:"Download Excel"}).click();
+ await page.getByRole("button",{name:"Downloading…"}).waitFor();
+ assert.ok(await page.getByRole("button",{name:"Generate export"}).isDisabled());
+ const recovered=await retry;await recovered.saveAs(path.join(downloads,"recovered.xlsx"));
+ console.log("PASS transient status loss retains job; retry downloads real completed artifact without a second submission");
  assert.deepEqual(errors,[]);
  console.log("All Blazor typed-filter + backend browser checks passed; no page or console errors.");
 }finally{await browser.close();}

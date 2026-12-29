@@ -10,11 +10,13 @@
     <header class="card-header"><div><span class="card-kicker">LIVE SERVER DEMO</span><h2>Order ledger</h2><p>Nine synthetic records from the same authorized provider used to generate the files.</p></div><span class="pill success">ASP.NET Core</span></header>
     @if (_source is not null && _exporter is not null)
     {
-        <EzeeDataGrid TItem="ExportCustomer" DataSource="_source" ExportClient="_exporter" Columns="columns" GlobalSearchFields="search" PageSize="3" PageSizeOptions="sizes" Label="Export ledger" />
+        <EzeeDataGrid TItem="ExportCustomer" DataSource="_source" ExportClient="_exporter" ExportPollIntervalMilliseconds="120" Columns="columns" GlobalSearchFields="search" PageSize="3" PageSizeOptions="sizes" Label="Export ledger" />
     }
 </section>
+@if (FailStatusOnce) { <p class="helper" role="note">Test mode: the first status read intentionally fails once; backend generation remains real.</p> }
 <p class="helper">Requires the local EzeeUI.Export.Demo backend on port 5086. The demo-only owner header is intentionally not production authentication.</p>
 @code {
+    [SupplyParameterFromQuery(Name="failStatusOnce")] public bool FailStatusOnce {get;set;}
     private ExportDemoSource? _source;
     private IGridExportClient? _exporter;
     private readonly string[] search=["customer"];
@@ -31,5 +33,6 @@
         var client=HttpClients.CreateClient("export-demo");
         _source=new(client);
         _exporter=new HttpGridExportClient(client);
+        if(FailStatusOnce)_exporter=new FailFirstStatusClient(_exporter);
     }
 }

@@ -24,7 +24,7 @@
                 }
             </fieldset>
         </div>
-        <button type="button" class="primary" @onclick="StartAsync" disabled="@_starting">@(_starting ? "Submitting…" : "Generate export")</button>
+        <button type="button" class="primary" @onclick="StartAsync" disabled="@(_starting||_downloading)">@(_starting ? "Submitting…" : "Generate export")</button>
     }
     @if (_status is { } status)
     {
@@ -34,6 +34,10 @@
             {
                 @if (status.TotalRows is > 0) { <progress aria-label="Export rows processed" value="@status.RowsProcessed" max="@status.TotalRows"></progress> }
                 else { <progress aria-label="Export in progress"></progress> }
+                @if (_pollFailed)
+                {
+                    <button type="button" @onclick="RetryStatusAsync" disabled="@_polling">Retry status</button>
+                }
                 <button type="button" @onclick="CancelAsync" disabled="@_cancelling">@(_cancelling?"Cancellation requested…":"Cancel export")</button>
             }
             @if (status.Status=="completed")
@@ -50,19 +54,20 @@
     [Parameter,EditorRequired] public IGridExportClient Client {get;set;}=default!;
     [Parameter,EditorRequired] public GridQuery Query {get;set;}=new();
     [Parameter] public int PageCount {get;set;}
+    [Parameter] public int PollIntervalMilliseconds {get;set;}=350;
     [Parameter] public bool Visible {get;set;}
     [Parameter] public EventCallback Closed {get;set;}
     private string _id=Guid.NewGuid().ToString("N"),_format="xlsx",_scope="current",_jobFormat="xlsx";
     private int _from=1,_to=1;
     private string? _error;
     private GridExportStatus? _status;
-    private bool _starting,_cancelling,_downloading,_disposed;
+    private bool _starting,_cancelling,_downloading,_disposed,_polling,_pollFailed;
     private bool Running => _status?.Status is "queued" or "running";
     private readonly CancellationTokenSource _lifetime = new();
     private static string StatusText(string status) => status switch {"queued"=>"Queued","running"=>"Generating file","completed"=>"Export ready","cancelled"=>"Export cancelled","failed"=>"Export failed",_=>"Unknown status"};
     private async Task StartAsync()
     {
-        if (_starting||Running||_disposed)return;
+        if (_starting||Running||_downloading||_disposed)return;
         _error=null;
         if(_scope=="pageRange"&&(_from<1||_to<_from||_to>PageCount))
         {
@@ -72,50 +77,82 @@
         _starting=true;
         _status=null;
         _cancelling=false;
+        _pollFailed=false;
         _jobFormat=_format;
         var frozen=new GridExportRequest(_format,_scope,Query,_scope=="pageRange"?_from:null,_scope=="pageRange"?_to:null);
+        var token=_lifetime.Token;
         try
         {
-            _status=await Client.StartAsync(frozen,_lifetime.Token);
+            _status=await Client.StartAsync(frozen,token);
             _starting=false;
-            while(Running&&!_disposed)
-            {
-                StateHasChanged();
-                await Task.Delay(120,_lifetime.Token);
-                var next=await Client.StatusAsync(_status!.Id,_lifetime.Token);
-                if(next.Id!=_status.Id)throw new InvalidOperationException("Export response mismatch.");
-                _status=next;
-            }
+            if(Running)await PollAsync(token);
         }
-        catch(OperationCanceledException) when(_lifetime.IsCancellationRequested){}
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception)
         {
-            _error="Export connection failed. If a job was submitted, it may continue on the server.";
-            // A failed status connection is not evidence of a failed server job.
-            if (_status is { } known && Running) _status=known with { Status="unknown" };
+            _error="Couldn't confirm export submission. If it reached the server, it may continue there.";
         }
         finally{_starting=false;if(!_disposed)StateHasChanged();}
     }
+    private async Task PollAsync(CancellationToken token,bool immediately=false)
+    {
+        if(_polling||!Running||_disposed)return;
+        _polling=true;
+        _pollFailed=false;
+        _error=null;
+        var id=_status!.Id;
+        try
+        {
+            while(Running&&!_disposed)
+            {
+                StateHasChanged();
+                if(!immediately)await Task.Delay(Math.Clamp(PollIntervalMilliseconds,120,5000),token);
+                immediately=false;
+                var next=await Client.StatusAsync(id,token);
+                if(next.Id!=id)throw new InvalidOperationException("Export response mismatch.");
+                if(_disposed)return;
+                _status=next;
+            }
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
+        catch(Exception)
+        {
+            // Never discard a known live job or enable another Generate on transient transport failure.
+            _pollFailed=true;
+            _error="Status connection lost. Retry status or request cancellation for this same export.";
+        }
+        finally{_polling=false;if(!_disposed)StateHasChanged();}
+    }
+    private Task RetryStatusAsync() => _disposed ? Task.CompletedTask : PollAsync(_lifetime.Token,true);
     private async Task CancelAsync()
     {
         if (!Running||_cancelling||_disposed)return;
         _cancelling=true;
-        try{await Client.CancelAsync(_status!.Id,_lifetime.Token);}
-        catch(OperationCanceledException) when(_lifetime.IsCancellationRequested){}
+        var token=_lifetime.Token;
+        var id=_status!.Id;
+        try
+        {
+            await Client.CancelAsync(id,token);
+            if(_pollFailed&&!_disposed)await PollAsync(token,true);
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception){_error="Couldn't request cancellation. Retry.";_cancelling=false;}
     }
     private async Task DownloadAsync()
     {
         if(_status?.Status!="completed"||_downloading||_disposed)return;
         _downloading=true;_error=null;
+        var token=_lifetime.Token;
+        var id=_status.Id;
+        var format=_jobFormat;
         try
         {
-            await using var stream=await Client.DownloadAsync(_status.Id,_lifetime.Token);
+            await using var stream=await Client.DownloadAsync(id,token);
             using var reference=new DotNetStreamReference(stream,leaveOpen:true);
-            await using var module=await JavaScript.InvokeAsync<IJSObjectReference>("import",_lifetime.Token,"./_content/EzeeUI.Blazor/export.js");
-            await module.InvokeVoidAsync("download",_lifetime.Token,$"ezee-export.{_jobFormat}",_jobFormat=="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",reference);
+            await using var module=await JavaScript.InvokeAsync<IJSObjectReference>("import",token,"./_content/EzeeUI.Blazor/export.js");
+            await module.InvokeVoidAsync("download",token,$"ezee-export.{format}",format=="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",reference);
         }
-        catch(OperationCanceledException) when(_lifetime.IsCancellationRequested){}
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception){_error="Couldn't download the export. Retry before it expires.";}
         finally{_downloading=false;}
     }
