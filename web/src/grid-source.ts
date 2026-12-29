@@ -5,7 +5,7 @@ import type {GridPage,GridQuery} from './grid-query.ts';
 export type GridSource<T>=(query:GridQuery,signal:AbortSignal)=>PromiseLike<{items:readonly T[];totalCount:number}>;
 export type GridLoadResult<T>={state:'applied';page:GridPage<T>}|{state:'stale'}|{state:'error';message:string};
 
-function fingerprint(q:GridQuery):string{return JSON.stringify([q.pageIndex,q.pageSize,q.sortKey??null,q.direction,q.search]);}
+function fingerprint(q:GridQuery):string{return JSON.stringify([q.pageIndex,q.pageSize,q.sortKey??null,q.direction,q.search,q.searchFields,q.filters]);}
 /** One bounded query pipeline, independent of Angular or HTTP transport. */
 export class GridRequestController<T>{
  private counter=0;
@@ -19,7 +19,7 @@ export class GridRequestController<T>{
   this.abort?.abort();
   const controller=new AbortController();this.abort=controller;
   const generation=++this.counter;
-  const promise=Promise.resolve().then(()=>source(query,controller.signal)).then<GridLoadResult<T>>(data=>{
+  const promise=Promise.resolve().then(()=>{if(controller.signal.aborted)throw new Error('Aborted');return source(query,controller.signal);}).then<GridLoadResult<T>>(data=>{
    if(generation!==this.counter||controller.signal.aborted)return {state:'stale'};
    if(!data||!Array.isArray(data.items))throw new Error('Invalid page result.');
    const page=createGridPage(data.items,data.totalCount,query);

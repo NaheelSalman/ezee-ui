@@ -22,4 +22,19 @@ Check(GridColumnDefaults.ShouldInfer("CustomerName",typeof(string)) && GridColum
 Check(!GridColumnDefaults.ShouldInfer("PasswordHash",typeof(string)) && !GridColumnDefaults.ShouldInfer("ApiKey",typeof(string)),"obvious secret names excluded");
 Check(!GridColumnDefaults.ShouldInfer("Orders",typeof(object[])) && !GridColumnDefaults.ShouldInfer("Details",typeof(object)),"complex types excluded by default");
 Check(GridColumnDefaults.Humanize("HTTPStatusCode")=="HTTP Status Code" && GridColumnDefaults.Humanize("customer_name")=="Customer name","human-readable headers");
+var typed=new GridQuery().WithSearch("Ali",new[]{"CustomerName"}).WithFilters(new[]{new GridFilter("Balance",GridValueKind.Number,GridFilterOperator.Between,"10.5","90")});
+Check(typed.WithPage(2).SearchFields[0]=="CustomerName"&&typed.WithPage(2).Filters[0].Value=="10.5","paging preserves search allowlist and typed filters");
+var policy=new GridQueryPolicy(new System.Collections.Generic.Dictionary<string,GridFieldPolicy>{
+ ["CustomerName"]=new GridFieldPolicy(GridValueKind.Text,true,true,new[]{GridFilterOperator.StartsWith}),
+ ["Balance"]=new GridFieldPolicy(GridValueKind.Number,true,false,new[]{GridFilterOperator.Between,GridFilterOperator.GreaterOrEqual})});
+Check(ReferenceEquals(typed,policy.Validate(typed)),"authorized indexed text search and numeric range");
+Reject(()=>policy.Validate(new GridQuery(search:"Ali")),"server rejects global search without explicit fields");
+Reject(()=>policy.Validate(new GridQuery(search:"123",searchFields:new[]{"Balance"})),"server rejects non-text global fields");
+Reject(()=>policy.Validate(new GridQuery(filters:new[]{new GridFilter("Balance",GridValueKind.Text,GridFilterOperator.Contains,"1")})),"server rejects type mismatch");
+Reject(()=>new GridFilter("Date",GridValueKind.Date,GridFilterOperator.Equals,"2025-02-29"),"invalid date");
+Reject(()=>new GridFilter("Cost",GridValueKind.Number,GridFilterOperator.Between,"5","2"),"reversed range");
+var jsonOptions=new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+jsonOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
+var jsonRoundtrip=System.Text.Json.JsonSerializer.Deserialize<GridQuery>(System.Text.Json.JsonSerializer.Serialize(typed,jsonOptions),jsonOptions);
+Check(jsonRoundtrip.SearchFields.SequenceEqual(typed.SearchFields)&&jsonRoundtrip.Filters[0].Operation==GridFilterOperator.Between,"JSON typed query roundtrip");
 Console.WriteLine($"{passed} checks passed.");

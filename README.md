@@ -68,14 +68,15 @@ Import `EzeeDataGrid` from the built library. For complete local datasets, the o
 Automatic columns infer scalar fields from at most 250 rows and 32 keys, with readable headers; display-ineligible complex values and common secret-like keys are omitted. This is not access protection: provide only an authorized DTO. Optional schema and hidden columns let you override defaults. Local search and sort operate on the entire dataset before slicing a page. For controlled remote pages, supply rows, columns (recommended for a stable schema), a unique row key if selecting, total count, current query and loading state; handle `queryChange` to load that page from the application's API. Keep tenant scope, sort allowlists, limits and parameterized search on the server. Alternatively give Ezee an asynchronous source callback. Ezee owns the requests, normalizes and coalesces duplicate queries, debounces search, aborts superseded requests, ignores stale responses and presents loading/error/retry states:
 
 ```html
-<ezee-data-grid [source]="loadCustomers"></ezee-data-grid>
+<ezee-data-grid [source]="loadCustomers" [globalSearchFields]="['customerName','city']"></ezee-data-grid>
 ```
 
 ```ts
 loadCustomers = async (query, signal) => {
   const params = new URLSearchParams({
     pageIndex: String(query.pageIndex), pageSize: String(query.pageSize),
-    sortKey: query.sortKey ?? '', direction: query.direction, search: query.search
+    sortKey: query.sortKey ?? '', direction: query.direction, search: query.search,
+    searchFields: JSON.stringify(query.searchFields), filters: JSON.stringify(query.filters)
   });
   const response = await fetch('/api/customers?' + params, { signal });
   if (!response.ok) throw new Error('Request failed');
@@ -83,7 +84,7 @@ loadCustomers = async (query, signal) => {
 };
 ```
 
-The demo includes a synthetic HTTP server and exercises the actual managed source with cancellation and retry. Your production API must enforce authorization independently.
+The demo includes a synthetic HTTP server and exercises the actual managed source with cancellation and retry, approved text-field search and typed per-column filters. [Read the query policy](docs/QUERY_POLICY.md) for the database index and authorization boundaries. Your production API must enforce authorization independently.
 
 ## Roadmap
 

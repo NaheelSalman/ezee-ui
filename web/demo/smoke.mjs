@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {createGridQuery} from '../src/grid-query.ts';
+import {matchesFilter} from '../src/grid-local.ts';
 const root=resolve('dist-demo');
 const names=['Salma Khan','Hamza Tariq','Amna Shah','Adeel Noor','Fatima Ali','Omar Khan','Noor Hussain','Mariam Ahmed','Bilal Rizvi','Zainab Malik'];
 const cities=['Karachi','Lahore','Dubai','Islamabad','Multan','Doha'];
@@ -12,11 +14,17 @@ async function api(req,res){
  const u=new URL(req.url,'http://127.0.0.1');
  const page=Number(u.searchParams.get('pageIndex')),size=Number(u.searchParams.get('pageSize')),search=u.searchParams.get('search')??'',key=u.searchParams.get('sortKey')??'',direction=u.searchParams.get('direction')??'ascending';
  if(!Number.isInteger(page)||page<0||!Number.isInteger(size)||size<1||size>250||search.length>512||!['','id','customerName','city','balance','active'].includes(key)||!['ascending','descending'].includes(direction)){res.writeHead(400).end();return;}
- requests.push({page,size,search,key,direction});
+ const globalAllowed=['customerName','city'];
+ const columnTypes={id:'number',customerName:'text',city:'text',balance:'number',active:'boolean'};
+ let query;
+ try{query=createGridQuery({pageIndex:page,pageSize:size,search,sortKey:key||undefined,direction,searchFields:JSON.parse(u.searchParams.get('searchFields')??'[]'),filters:JSON.parse(u.searchParams.get('filters')??'[]')});
+  if(search.trim()&&!query.searchFields.length||query.searchFields.some(f=>!globalAllowed.includes(f))||query.filters.some(f=>columnTypes[f.columnKey]!==f.kind))throw Error('Unauthorized query.');
+ }catch{res.writeHead(400).end('Invalid or unauthorized query');return;}
+ requests.push({page,size,search,key,direction,searchFields:query.searchFields,filters:query.filters});
  if(search==='slow')await new Promise(r=>setTimeout(r,600));
  if(res.destroyed)return;
  if(search==='retry'&&retryCount++===0){res.writeHead(503).end('Synthetic service error');return;}
- const items=search==='retry'?[{id:71,customerName:'Retry succeeded',city:'Karachi',balance:3,active:true}]:customers.filter(c=>Object.values(c).some(v=>String(v).toLowerCase().includes(search.toLowerCase())));
+ const items=search==='retry'?[{id:71,customerName:'Retry succeeded',city:'Karachi',balance:3,active:true}]:customers.filter(c=>(!search||query.searchFields.some(field=>String(c[field]).toLowerCase().startsWith(search.toLowerCase())))&&query.filters.every(f=>matchesFilter(c[f.columnKey],f)));
  if(key)items.sort((a,b)=>{const first=a[key],last=b[key];const result=typeof first==='number'&&typeof last==='number'?first-last:String(first).localeCompare(String(last));return direction==='descending'?-result:result;});
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:items.slice(page*size,(page+1)*size),totalCount:items.length}));
 }
@@ -67,6 +75,19 @@ try{
  await grid.getByText('0 records',{exact:true}).waitFor();await page.getByRole('button',{name:'Refresh dataset'}).click();
  await grid.getByText('Page 1 of 7 • 70 records',{exact:true}).waitFor();
  checks.push('async data and empty/reload transitions preserve useful defaults');
+ await grid.getByRole('button',{name:'Column filters',exact:true}).click();
+ await grid.getByRole('combobox',{name:'Balance operator'}).selectOption('greaterOrEqual');
+ await grid.getByRole('spinbutton',{name:'Balance filter value'}).fill('90');
+ await grid.getByRole('combobox',{name:'Active filter value'}).selectOption('true');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('button',{name:'Column filters (2)'}).waitFor();
+ const localFiltered=await grid.locator('tbody tr').allTextContents();assert.ok(localFiltered.length>0);
+ for(const row of await grid.locator('tbody tr').all()){assert.ok(Number(await row.locator('td').nth(3).textContent())>=90);assert.equal(await row.locator('td').nth(4).textContent(),'Yes');}
+ checks.push('local typed numeric and boolean filters combine on separate columns');
+ if(process.env.EZEE_FILTER_SCREENSHOT){await page.screenshot({path:process.env.EZEE_FILTER_SCREENSHOT,fullPage:false});}
+ await grid.getByRole('button',{name:'Clear filters'}).click();
+ await grid.getByText('Page 1 of 7 • 70 records',{exact:true}).waitFor();
+ await grid.getByRole('button',{name:'Column filters',exact:true}).click();
  if(process.env.EZEE_SCREENSHOT){await mkdir(resolve(process.env.EZEE_SCREENSHOT,'..'),{recursive:true});await page.screenshot({path:process.env.EZEE_SCREENSHOT,fullPage:false});}
  await page.getByRole('button',{name:'Customize columns'}).click();
  await grid.getByRole('columnheader',{name:'USD Balance'}).waitFor();
@@ -106,6 +127,19 @@ try{
  await grid.getByText('Retry succeeded',{exact:true}).waitFor();
  assert.equal(requests.filter(x=>x.search==='retry').length,2);
  checks.push('remote failure is sanitized and explicit retry recovers');
+ await remoteFilter.fill('100');await grid.getByText('No records found',{exact:true}).waitFor();
+ const globalRequest=requests.find(x=>x.search==='100');assert.deepEqual(globalRequest.searchFields,['city','customerName']);
+ await remoteFilter.fill('');await grid.getByText(/70 records/).waitFor();
+ await grid.getByRole('button',{name:'Column filters',exact:true}).click();
+ await grid.getByRole('combobox',{name:'Balance operator'}).selectOption('between');
+ await grid.getByRole('spinbutton',{name:'Balance filter value'}).fill('50');
+ await grid.getByRole('spinbutton',{name:'Balance filter end'}).fill('60');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('button',{name:'Column filters (1)'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('ezee-data-grid section')?.getAttribute('aria-busy')==='false');
+ const last=requests.at(-1);assert.deepEqual(last.filters,[{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
+ const remoteFiltered=await grid.locator('tbody tr').all();assert.ok(remoteFiltered.length>0);for(const row of remoteFiltered){const v=Number(await row.locator('td').nth(3).textContent());assert.ok(v>=50&&v<=60);}
+ checks.push('remote global search allowlist and typed column range are enforced by synthetic API');
  assert.deepEqual(errors,[]);
  for(const c of checks)console.log('PASS '+c);
  console.log(checks.length+' browser checks passed; no page errors');

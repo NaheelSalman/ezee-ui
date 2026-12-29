@@ -12,15 +12,24 @@ namespace EzeeUI.Core
     public sealed class GridQuery
     {
         public GridQuery(int pageIndex = 0, int pageSize = 25, string sortKey = null,
-            SortDirection direction = SortDirection.Ascending, string search = "")
+            SortDirection direction = SortDirection.Ascending, string search = "",
+            IReadOnlyList<string> searchFields = null, IReadOnlyList<GridFilter> filters = null)
         {
             if (pageIndex < 0) throw new ArgumentOutOfRangeException(nameof(pageIndex));
             if (pageSize < 1 || pageSize > 250) throw new ArgumentOutOfRangeException(nameof(pageSize));
             if ((long)pageIndex * pageSize > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(pageIndex));
             if (!Enum.IsDefined(typeof(SortDirection), direction)) throw new ArgumentOutOfRangeException(nameof(direction));
-            if (sortKey != null && (string.IsNullOrWhiteSpace(sortKey) || sortKey.Length > 128)) throw new ArgumentException("Invalid sort key.", nameof(sortKey));
+            if (sortKey != null) ValidateKey(sortKey,nameof(sortKey));
             if (search == null || search.Length > 512) throw new ArgumentException("Invalid search.", nameof(search));
             PageIndex = pageIndex; PageSize = pageSize; SortKey = sortKey; Direction = direction; Search = search;
+            var fields=(searchFields??Enumerable.Empty<string>()).Take(17).ToArray();
+            var requested=(filters??Enumerable.Empty<GridFilter>()).Take(33).ToArray();
+            if(fields.Length>16 || requested.Length>32)throw new ArgumentException("Too many search fields or column filters.");
+            foreach(var field in fields)ValidateKey(field,nameof(searchFields));
+            if(fields.Distinct(StringComparer.Ordinal).Count()!=fields.Length)throw new ArgumentException("Duplicate search field.");
+            if(requested.Any(x=>x==null)||requested.Select(x=>x.ColumnKey).Distinct(StringComparer.Ordinal).Count()!=requested.Length)throw new ArgumentException("One filter per column is supported.");
+            SearchFields=Array.AsReadOnly(fields.OrderBy(x=>x,StringComparer.Ordinal).ToArray());
+            Filters=Array.AsReadOnly(requested.OrderBy(x=>x.ColumnKey,StringComparer.Ordinal).ToArray());
         }
         public int PageIndex { get; }
         public int PageSize { get; }
@@ -28,11 +37,19 @@ namespace EzeeUI.Core
         public string SortKey { get; }
         public SortDirection Direction { get; }
         public string Search { get; }
+        public IReadOnlyList<string> SearchFields { get; }
+        public IReadOnlyList<GridFilter> Filters { get; }
+        internal static void ValidateKey(string key,string param)
+        {
+            if(string.IsNullOrWhiteSpace(key)||key.Length>128||key=="__proto__"||key=="constructor"||key=="prototype")throw new ArgumentException("Invalid field key.",param);
+        }
 
-        public GridQuery WithPage(int page) => new GridQuery(page, PageSize, SortKey, Direction, Search);
-        public GridQuery WithPageSize(int pageSize) => new GridQuery(0, pageSize, SortKey, Direction, Search);
-        public GridQuery WithSort(string key, SortDirection direction) => new GridQuery(0, PageSize, key, direction, Search);
-        public GridQuery WithSearch(string value) => new GridQuery(0, PageSize, SortKey, Direction, value);
+        public GridQuery WithPage(int page) => new GridQuery(page, PageSize, SortKey, Direction, Search,SearchFields,Filters);
+        public GridQuery WithPageSize(int pageSize) => new GridQuery(0, pageSize, SortKey, Direction, Search,SearchFields,Filters);
+        public GridQuery WithSort(string key, SortDirection direction) => new GridQuery(0, PageSize, key, direction, Search,SearchFields,Filters);
+        public GridQuery WithSearch(string value) => new GridQuery(0, PageSize, SortKey, Direction, value,SearchFields,Filters);
+        public GridQuery WithSearch(string value,IEnumerable<string> searchFields) => new GridQuery(0,PageSize,SortKey,Direction,value,searchFields?.ToArray(),Filters);
+        public GridQuery WithFilters(IEnumerable<GridFilter> filters) => new GridQuery(0,PageSize,SortKey,Direction,Search,SearchFields,filters?.ToArray());
     }
 
     public sealed class GridPage<T>

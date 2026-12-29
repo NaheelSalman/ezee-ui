@@ -1,7 +1,7 @@
 import {changePage, createGridPage, pageCount} from './grid-query.ts';
-import type {GridPage,GridQuery} from './grid-query.ts';
+import type {GridPage,GridQuery,GridFilter,GridValueKind,GridFilterOperator} from './grid-query.ts';
 export type GridCellValue=string|number|boolean|null|undefined;
-export interface GridColumn<T> {readonly key:string; readonly header:string; readonly value:(row:T)=>GridCellValue; readonly sortable?:boolean;}
+export interface GridColumn<T> {readonly key:string; readonly header:string; readonly value:(row:T)=>GridCellValue; readonly sortable?:boolean;readonly filterKind?:GridValueKind;readonly searchable?:boolean;readonly filterOperators?:readonly GridFilterOperator[];}
 const maxInferredColumns=32, maxSchemaRows=250;
 const nonFieldKeys=new Set(['__proto__','constructor','prototype']);
 export function columnHeader(key:string):string{
@@ -25,18 +25,24 @@ function readOwn(row:unknown,key:string):GridCellValue{
 /** Infer columns from a bounded sample of authorized DTO rows. This is display convenience, not an access-control boundary. */
 export function inferColumns<T>(rows:readonly T[], hidden:readonly string[]=[]):readonly GridColumn<T>[]{
  const excluded=new Set(hidden);
- const keys=new Set<string>();
+ const keys=new Map<string,GridValueKind|undefined>();
  for(const row of rows.slice(0,maxSchemaRows)){
   if(typeof row!=='object'||row===null)continue;
   for(const key of Object.keys(row)){
    if(keys.size>=maxInferredColumns)break;
    if(!key||key.length>128||excluded.has(key)||nonFieldKeys.has(key)||privateLike(key))continue;
    const d=Object.getOwnPropertyDescriptor(row,key);
-   if(d&&'value' in d&&(d.value===null||readOwn(row,key)!==undefined))keys.add(key);
+   if(d&&'value' in d&&(d.value===null||readOwn(row,key)!==undefined)){
+    const v=d.value;
+    const kind:GridValueKind|undefined=v===null?undefined:typeof v==='boolean'?'boolean':typeof v==='number'?'number':v instanceof Date?'date':'text';
+    if(!keys.has(key))keys.set(key,kind);
+    else if(kind!==undefined&&keys.get(key)===undefined)keys.set(key,kind);
+    else if(kind!==undefined&&keys.get(key)!==kind)keys.set(key,'text');
+   }
   }
   if(keys.size>=maxInferredColumns)break;
  }
- return Array.from(keys,key=>({key,header:columnHeader(key),value:(row:T)=>readOwn(row,key),sortable:true}));
+ return Array.from(keys,([key,kind])=>({key,header:columnHeader(key),value:(row:T)=>readOwn(row,key),sortable:true,filterKind:kind??'text',searchable:kind==='text'}));
 }
 export function displayCell(v:GridCellValue):string{return v==null?'—':typeof v==='boolean'?(v?'Yes':'No'):String(v);}
 const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
@@ -46,10 +52,39 @@ function compare(a:GridCellValue,b:GridCellValue,direction:GridQuery['direction'
  const c=typeof a==='number'&&typeof b==='number'?a-b:typeof a==='boolean'&&typeof b==='boolean'?Number(a)-Number(b):collator.compare(String(a),String(b));
  return direction==='descending'?-c:c;
 }
-/** Search/sort the complete local dataset, then return only the requested page; never mutate consumer data. */
+/** Typed, explicit comparison. Nulls never satisfy non-null value conditions. */
+export function matchesFilter(value:GridCellValue,filter:GridFilter):boolean{
+ if(filter.operation==='isNull')return value==null;
+ if(filter.operation==='isNotNull')return value!=null;
+ if(value==null)return false;
+ const raw=filter.value!;
+ if(filter.kind==='text'){
+  const a=String(value).toLocaleLowerCase(),b=raw.toLocaleLowerCase();
+  return filter.operation==='contains'?a.includes(b):filter.operation==='startsWith'?a.startsWith(b):filter.operation==='equals'?a===b:filter.operation==='notEquals'?a!==b:false;
+ }
+ if(filter.kind==='boolean')return typeof value==='boolean'&&value===(raw==='true');
+ let a:number|string,b:number|string,c:number|string|undefined;
+ if(filter.kind==='number'){
+  if(typeof value!=='number'||!Number.isFinite(value))return false;
+  a=value;b=Number(raw);c=filter.secondValue===undefined?undefined:Number(filter.secondValue);
+ }else{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value))return false;
+  a=value.slice(0,10);b=raw;c=filter.secondValue;
+ }
+ switch(filter.operation){
+  case 'equals':return a===b;case 'notEquals':return a!==b;case 'greaterOrEqual':return a>=b;case 'lessOrEqual':return a<=b;
+  case 'between':return c!==undefined&&a>=b&&a<=c;default:return false;
+ }
+}
+/** Search explicit text fields only, apply typed column filters, then sort/page the complete local dataset. */
 export function localPage<T>(data:readonly T[],columns:readonly GridColumn<T>[],query:GridQuery):GridPage<T>{
  const needle=query.search.trim().toLocaleLowerCase();
- let filtered=needle?data.filter(row=>columns.some(c=>{const v=c.value(row);return v!=null&&displayCell(v).toLocaleLowerCase().includes(needle);})):Array.from(data);
+ const fields=columns.filter(c=>query.searchFields.length?query.searchFields.includes(c.key):c.searchable===true);
+ const byKey=new Map(columns.map(c=>[c.key,c]));
+ let filtered=Array.from(data).filter(row=>{
+  if(needle&&!fields.some(c=>{const v=c.value(row);return typeof v==='string'&&v.toLocaleLowerCase().includes(needle);}))return false;
+  return query.filters.every(f=>{const c=byKey.get(f.columnKey);return !!c&&c.filterKind===f.kind&&matchesFilter(c.value(row),f);});
+ });
  const sort=columns.find(c=>c.key===query.sortKey&&c.sortable!==false);
  if(sort)filtered=filtered.map((row,index)=>({row,index,value:sort.value(row)}))
   .sort((a,b)=>compare(a.value,b.value,query.direction)||a.index-b.index).map(x=>x.row);

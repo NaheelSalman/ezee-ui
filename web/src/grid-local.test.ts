@@ -37,3 +37,12 @@ test('empty dataset is valid, inference cap predictable',()=>{
  assert.equal(localPage([],[],createGridQuery({pageIndex:8})).query.pageIndex,0);
  assert.equal(inferColumns([Object.fromEntries(Array.from({length:60},(_,i)=>['field'+i,i]))]).length,32);
 });
+
+test('global search uses configured text fields only; numeric and boolean fields require typed filters',()=>{
+ const rows=[{name:'Match',city:'Karachi',balance:100,active:true},{name:'Other',city:'Match',balance:10,active:false},{name:'Other2',city:'Lahore',balance:100,active:true}];
+ const cols=inferColumns(rows);
+ assert.equal(localPage(rows,cols,createGridQuery({search:'100'})).totalCount,0);
+ assert.equal(localPage(rows,cols,createGridQuery({search:'Match',searchFields:['name']})).totalCount,1);
+ assert.equal(localPage(rows,cols,createGridQuery({filters:[{columnKey:'balance',kind:'number',operation:'greaterOrEqual',value:'50'},{columnKey:'active',kind:'boolean',operation:'equals',value:'true'}]})).totalCount,2);
+ assert.equal(localPage(rows,cols,createGridQuery({filters:[{columnKey:'balance',kind:'number',operation:'between',value:'5',secondValue:'50'}]})).totalCount,1);
+});
