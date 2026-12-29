@@ -22,7 +22,7 @@ type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
    @if(searchFields.length){<label>Search <input type="search" [value]="searchDraft" [disabled]="busy" [attr.title]="'Search: '+searchFields.join(', ')" maxlength="512" (input)="search($event)" placeholder="Search text fields"/></label>}
    @if(filterColumns.length){<button type="button" [attr.aria-expanded]="showFilters" (click)="showFilters=!showFilters">Column filters @if(activeQuery.filters.length){({{activeQuery.filters.length}})}</button>}
   </div>
-  @if(exportClient){<ezee-grid-export [client]="exportClient" [query]="activeQuery" [totalCount]="viewTotal" [disabled]="isBusy"></ezee-grid-export>}
+  @if(exportClient){<ezee-grid-export [client]="exportClient" [query]="activeQuery" [totalCount]="viewTotal" [disabled]="!canExport"></ezee-grid-export>}
   <label>Rows per page <select [value]="activeQuery.pageSize" [disabled]="isBusy" (change)="size($event)">
   @for (n of pageSizes;track n){<option [value]="n">{{n}}</option>}
   </select></label>
@@ -119,6 +119,7 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
  private managedKeys:readonly GridColumn<T>[]=[];
  private managedBusy=false;
  private managedError='';
+ private controlledPending:string|null=null;
  private readonly loader=new GridRequestController<T>();
  private readonly cd=inject(ChangeDetectorRef);
  private searchTimer:ReturnType<typeof setTimeout>|null=null;
@@ -157,14 +158,21 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
  activeQuery:GridQuery=createGridQuery();
  readonly display=displayCell;
  get isBusy():boolean{return this.busy||(this.source!==null&&this.data===null&&this.managedBusy);}
+ get canExport():boolean{return !this.isBusy&&!this.displayError&&this.searchTimer===null&&!this.controlledPending&&this.searchDraft===this.activeQuery.search&&
+  (!this.activeQuery.search&&!this.activeQuery.searchFields.length||JSON.stringify(this.activeQuery.searchFields)===JSON.stringify([...this.searchFields].sort()));}
  get displayError():string{return this.error||(this.source!==null&&this.data===null?this.managedError:'');}
  get canSelect():boolean{return this.selectable&&this.rowKey!==null;}
  get emptyColspan():number{return Math.max(1,this.viewColumns.length+(this.canSelect?1:0));}
  ngOnChanges(changes:SimpleChanges):void{
+  if(changes['source']||changes['data']||changes['query']&&this.controlledPending===JSON.stringify(createGridQuery(this.query)))this.controlledPending=null;
   if(changes['source']||changes['data']){this.loader.reset();this.sequence++;this.managedRows=[];this.managedKeys=[];this.managedTotal=0;this.managedBusy=false;this.managedError='';this.clearSearchTimer();}
   if(this.data!==null&&changes['query'])this.localQuery=createGridQuery(this.query);
-  if(this.data===null&&this.source!==null&&(changes['source']||changes['data']||changes['query'])){
-   this.managedQuery=createGridQuery({...this.query,searchFields:this.globalSearchFields??this.query.searchFields});
+  if(this.data===null&&this.source!==null&&(changes['source']||changes['data']||changes['query']||changes['globalSearchFields'])){
+   const allowlistOnly=changes['globalSearchFields']&&!changes['source']&&!changes['data']&&!changes['query'];
+   const previous=allowlistOnly?this.managedQuery:this.query;
+   const fields=this.globalSearchFields??this.query.searchFields;
+   this.clearSearchTimer();
+   this.managedQuery=allowlistOnly?changeSearch(previous,fields.length?previous.search:'',fields):createGridQuery({...previous,searchFields:fields});
    if(this.managedQuery.search&&this.managedQuery.searchFields.length===0)this.managedQuery=changeSearch(this.managedQuery,'',[]);
    this.searchDraft=this.managedQuery.search;
    void this.fetchManaged(this.managedQuery);
@@ -179,6 +187,9 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
   const inferred=managed?(this.managedKeys.length?this.managedKeys:inferColumns(source)):inferColumns(source);
   this.viewColumns=(this.columns??inferred).filter(c=>!hidden.has(c.key));
   if(this.data!==null){
+   const fields=this.searchFields;
+   if(JSON.stringify(this.localQuery.searchFields)!==JSON.stringify([...fields].sort()))
+    this.localQuery=this.localQuery.search?changeSearch(this.localQuery,fields.length?this.localQuery.search:'',fields):createGridQuery({...this.localQuery,searchFields:fields});
    const result=localPage(this.data,this.viewColumns,this.localQuery);
    this.viewRows=result.items;this.viewTotal=result.totalCount;this.localQuery=result.query;this.activeQuery=result.query;
   }else if(managed){
@@ -213,7 +224,7 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
   else if(JSON.stringify(q.searchFields)!==JSON.stringify([...this.searchFields].sort()))q=createGridQuery({...q,searchFields:this.searchFields});
   if(this.data!==null){this.localQuery=q;this.recompute();this.queryChange.emit(this.activeQuery);}
   else if(this.source!==null){this.queryChange.emit(q);void this.fetchManaged(q);}
-  else this.queryChange.emit(q);
+  else {this.controlledPending=JSON.stringify(q)===JSON.stringify(createGridQuery(this.activeQuery))?null:JSON.stringify(q);this.queryChange.emit(q);}
  }
  sort(key:string):void{if(!this.busy)this.request(changeSort(this.activeQuery,key,this.activeQuery.sortKey===key&&this.activeQuery.direction==='ascending'?'descending':'ascending'));}
  page(index:number):void{if(!this.busy&&index>=0&&index<this.pages)this.request(changePage(this.activeQuery,index));}
