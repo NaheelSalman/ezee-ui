@@ -27,12 +27,17 @@ namespace EzeeUI.Wpf.Gallery
             InitializeComponent();
             DataContext = this;
             _themeReady = true;
+            OrdersGrid.NativeGrid.ColumnWidth = new System.Windows.Controls.DataGridLength(1, System.Windows.Controls.DataGridLengthUnitType.Star);
+            OrdersGrid.NativeGrid.MinColumnWidth = 54;
             OrdersGrid.NativeGrid.AutoGeneratingColumn += (_, e) =>
             {
                 if (e.Column is System.Windows.Controls.DataGridTextColumn col && col.Binding is System.Windows.Data.Binding binding)
                 {
                     if (e.PropertyName == nameof(OrderRow.CreatedDate)) binding.StringFormat = "dd MMM yyyy";
                     if (e.PropertyName == nameof(OrderRow.Total)) binding.StringFormat = "N0";
+                    col.Width = new System.Windows.Controls.DataGridLength(e.PropertyName switch { nameof(OrderRow.Customer) => 1.45, nameof(OrderRow.CreatedDate) => 1.18, nameof(OrderRow.Total) => .68, _ => 1.0 }, System.Windows.Controls.DataGridLengthUnitType.Star);
+                    col.MinWidth = e.PropertyName == nameof(OrderRow.Total) ? 54 : 68;
+                    col.ElementStyle = new Style(typeof(System.Windows.Controls.TextBlock)) { Setters = { new Setter(System.Windows.Controls.TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis) } };
                 }
             };
             OrdersGrid.Refresh();
@@ -72,12 +77,12 @@ namespace EzeeUI.Wpf.Gallery
         {
             UpdateLayout();
             Check(OrdersGrid.TotalCount == 97, "initial row count");
-            Check(OrdersGrid.VisibleItems.Cast<OrderRow>().Count() == 10, "initial page size");
+            Check(OrdersGrid.VisibleItems.Cast<OrderRow>().Count() == 8, "initial page size");
             Check(OrdersGrid.NativeGrid.Columns.Count == 6, "six automatically generated columns");
             Check(OrdersGrid.NativeGrid.Columns.All(c => c.SortMemberPath != nameof(OrderRow.InternalNote)), "hidden column absent");
             Check(OrdersGrid.NativeGrid.Columns.Any(c => string.Equals(c.Header?.ToString(), "Order Number", StringComparison.Ordinal)), "humanized header");
             OrdersGrid.GoToPage(99);
-            Check(OrdersGrid.PageIndex == 9 && OrdersGrid.VisibleItems.Cast<OrderRow>().Count() == 7, "last-page clamp");
+            Check(OrdersGrid.PageIndex == 12 && OrdersGrid.VisibleItems.Cast<OrderRow>().Count() == 1, "last-page clamp");
             OrdersGrid.SearchText = "Dublin";
             Check(OrdersGrid.PageIndex == 0 && OrdersGrid.TotalCount == Orders.Count(o => o.Region == "Dublin"), "filter before paging and reset page");
             OrdersGrid.SearchFields = new[] { nameof(OrderRow.Customer) };
@@ -101,6 +106,13 @@ namespace EzeeUI.Wpf.Gallery
             var appended = new OrderRow("EZ-TEST","Test","Dublin","Paid",99,DateTime.Today,"hidden");
             Orders.Add(appended); Check(OrdersGrid.TotalCount == 98, "collection add notification");
             Orders.Remove(appended); Check(OrdersGrid.TotalCount == 97, "collection remove notification");
+            RegionInput.ApplyTemplate();
+            var popup = (System.Windows.Controls.Primitives.Popup)RegionInput.Template.FindName("PART_Popup", RegionInput);
+            RegionInput.IsDropDownOpen = true; RegionInput.UpdateLayout();
+            Check(popup.IsOpen, "native themed combo popup opens");
+            RegionInput.SelectedIndex = 1; Check((string)RegionInput.SelectedItem == "Berlin", "native dropdown selection");
+            RegionInput.IsDropDownOpen = false; Check(!popup.IsOpen, "native themed combo popup closes");
+            RegionInput.SelectedIndex = 0;
             IntervalInput.Value = 999; Check(IntervalInput.Value == 250, "number maximum");
             IntervalInput.Value = -1; Check(IntervalInput.Value == 1, "number minimum");
             SetDark(true);
@@ -108,7 +120,7 @@ namespace EzeeUI.Wpf.Gallery
             SetDark(false);
             Check(((SolidColorBrush)FindResource("EzeeUI.Canvas")).Color == (Color)ColorConverter.ConvertFromString("#F4F7FB"), "light tokens");
             OrdersGrid.SortBy(nameof(OrderRow.OrderNumber), SortDirection.Ascending);
-            OrdersGrid.PageSize = 10;
+            OrdersGrid.PageSize = 8;
             OrdersGrid.GoToPage(0);
             IntervalInput.Value = 15;
             UpdateLayout();
@@ -116,6 +128,8 @@ namespace EzeeUI.Wpf.Gallery
 
         internal void SaveCapture(string path)
         {
+            CaptureRoot.Measure(new Size(1288, 780));
+            CaptureRoot.Arrange(new Rect(0, 0, 1288, 780));
             CaptureRoot.UpdateLayout();
             var width = (int)Math.Ceiling(CaptureRoot.ActualWidth);
             var height = (int)Math.Ceiling(CaptureRoot.ActualHeight);

@@ -33,7 +33,7 @@ namespace EzeeUI.Wpf.Gallery
                         window.SetDark(true);
                         window.UpdateLayout();
                         window.SaveCapture(Path.Combine(output, "wpf-gallery-dark.png"));
-                        File.WriteAllText(Path.Combine(output, "smoke.txt"), "PASS: native WPF grid paging/search/sort, hidden columns, collection changes, typed number bounds, theme switch, and rendered PNG captures. Synthetic data only.");
+                        File.WriteAllText(Path.Combine(output, "smoke.txt"), "PASS: native WPF grid paging/search/sort, hidden columns, collection changes, typed number bounds, native dropdown selection and popup, theme switch, and rendered PNG captures. Synthetic data only.");
                         Environment.ExitCode = 0;
                         Shutdown(0);
                     }

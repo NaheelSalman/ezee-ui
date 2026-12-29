@@ -15,7 +15,7 @@
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource EzeeUI.Border}"/>
   <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-  <Setter Property="RowHeight" Value="38"/>
+  <Setter Property="RowHeight" Value="36"/>
   <Setter Property="HeadersVisibility" Value="Column"/>
   <Setter Property="ColumnHeaderHeight" Value="42"/>
   <Setter Property="RowBackground" Value="{DynamicResource EzeeUI.Surface}"/>
@@ -25,7 +25,11 @@
    <Setter.Value><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{DynamicResource EzeeUI.Canvas}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/><Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/><Setter Property="BorderThickness" Value="0,0,1,1"/><Setter Property="Padding" Value="12,8"/><Setter Property="FontWeight" Value="SemiBold"/></Style></Setter.Value>
   </Setter>
   <Setter Property="CellStyle">
-   <Setter.Value><Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,5"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource EzeeUI.Accent}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.OnAccent}"/></Trigger></Style.Triggers></Style></Setter.Value>
+   <Setter.Value><Style TargetType="DataGridCell">
+    <Setter Property="Padding" Value="9,4"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/></Border></ControlTemplate></Setter.Value></Setter>
+    <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource EzeeUI.Accent}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.OnAccent}"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Focus}"/></Trigger></Style.Triggers>
+   </Style></Setter.Value>
   </Setter>
   <Setter Property="EnableRowVirtualization" Value="True"/>
   <Setter Property="EnableColumnVirtualization" Value="True"/>

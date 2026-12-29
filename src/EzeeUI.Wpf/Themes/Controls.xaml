@@ -46,8 +46,61 @@
   <Setter Property="Background" Value="{DynamicResource EzeeUI.Surface}"/>
   <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Padding" Value="10,5"/>
   <Setter Property="MinHeight" Value="36"/>
+  <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+  <Setter Property="ItemContainerStyle">
+   <Setter.Value>
+    <Style TargetType="ComboBoxItem">
+     <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+     <Setter Property="Background" Value="Transparent"/>
+     <Setter Property="Padding" Value="10,7"/>
+     <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="ComboBoxItem">
+        <Border x:Name="Item" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource EzeeUI.Canvas}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource EzeeUI.Accent}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.OnAccent}"/></Trigger>
+         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value=".5"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="{x:Type local:EzeeComboBox}">
+     <Grid>
+      <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"/>
+      <Grid Margin="1">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+       <ContentPresenter x:Name="Caption" Margin="{TemplateBinding Padding}" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" BorderThickness="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+       <ToggleButton x:Name="Toggle" Grid.ColumnSpan="2" Focusable="False" ClickMode="Press" Background="Transparent" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+        <ToggleButton.Template>
+         <ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"><Path Width="10" Height="6" Margin="0,0,10,0" HorizontalAlignment="Right" VerticalAlignment="Center" Stroke="{DynamicResource EzeeUI.Text}" StrokeThickness="1.5" Stretch="Fill" Data="M 0 0 L 5 5 L 10 0"/></Border></ControlTemplate>
+        </ToggleButton.Template>
+       </ToggleButton>
+      </Grid>
+      <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Frame}" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+       <Border MinWidth="{Binding ActualWidth, ElementName=Frame}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="{DynamicResource EzeeUI.Surface}" BorderBrush="{DynamicResource EzeeUI.Border}" BorderThickness="1" CornerRadius="7" Padding="4">
+        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+       </Border>
+      </Popup>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsEditable" Value="True"><Setter TargetName="Caption" Property="Visibility" Value="Collapsed"/><Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/><Setter TargetName="Toggle" Property="Grid.Column" Value="1"/><Setter TargetName="Toggle" Property="Grid.ColumnSpan" Value="1"/></Trigger>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource EzeeUI.Focus}"/><Setter TargetName="Frame" Property="BorderThickness" Value="2"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource EzeeUI.Accent}"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/><Setter TargetName="Caption" Property="Opacity" Value=".5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
  </Style>
  <Style x:Key="EzeeUI.Switch" TargetType="{x:Type local:EzeeSwitch}">
   <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>

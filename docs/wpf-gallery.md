@@ -12,7 +12,7 @@ The gallery is a real WPF window using original Ezee UI controls with synthetic 
 dotnet run --project samples/EzeeUI.Wpf.Gallery -c Release -- --capture .\artifacts\wpf-gallery
 ```
 
-This launches the WPF app on its STA thread, checks local paging/search/sort, hidden columns, collection changes, number bounds and theme resources, then renders the actual WPF visual tree to two PNGs. The CI job uploads these PNGs and its smoke report as an artifact. Linux cross-compilation is not a visual or Windows runtime test.
+This launches the WPF app on its STA thread, checks local paging/search/sort, hidden columns, collection changes, number bounds and theme resources, then lays out the actual WPF visual tree at its designed 1288×780 size and renders it to two PNGs (independent of the hosted desktop work area). The CI job uploads these PNGs and its smoke report as an artifact. Linux cross-compilation is not a visual or Windows runtime test.
 
 ## Minimal local grid
 
