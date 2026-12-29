@@ -63,3 +63,11 @@ python3 tests/EzeeUI.Export.Tests/test_http.py
 ```
 
 The sample binds **loopback only** and uses a deliberately synthetic `X-Demo-Owner` header (demo-alice/demo-bob). Never use this authentication on a deployed app. For production, use your already authenticated claims and tenant scope. The demo's row limit is deliberately eight to exercise cap rejection. Set `EZEE_PDF_FONT` if the default system font path is unavailable.
+
+For the Angular gallery and scope comparison tests, the loopback sample also exposes
+`GET /api/export-demo/rows?query=<URL-encoded GridQuery JSON>`. It uses the same authenticated
+synthetic owner, provider, typed search/sort/filter validation and pagination as exports, and
+returns `{items: [{id, customer, note, amount}], totalCount}`.
+Set `EZEE_EXPORT_DEMO_MAX_ROWS=100` before starting the sample to allow the entire nine-row
+demonstration dataset to export. This optional cap is bounded from 1 to 100; the default
+eight-row cap continues to exercise rejection in the integration suite.

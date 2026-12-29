@@ -8,6 +8,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -31,6 +32,19 @@ def request(method, path="", body=None, owner="demo-alice", expected=200):
         if res.status != expected:
             raise AssertionError(f"{method} {path}: expected {expected}, got {res.status} {payload[:1000]}")
         return json.loads(payload) if res.headers.get("Content-Type", "").startswith("application/json") else payload
+
+
+def grid_rows(query, owner="demo-alice", expected=200):
+    # Resolve the sibling API route explicitly rather than relying on URL normalization.
+    url = "http://127.0.0.1:5086/api/export-demo/rows?query=" + urllib.parse.quote(json.dumps(query))
+    req = urllib.request.Request(url, headers={"X-Demo-Owner": owner} if owner else {})
+    try:
+        response = urllib.request.urlopen(req, timeout=10)
+    except urllib.error.HTTPError as ex:
+        response = ex
+    with response:
+        assert response.status == expected, (response.status, response.read())
+        return json.loads(response.read()) if expected == 200 else None
 
 
 def start(scope="current", fmt="xlsx", page=0, size=3, bounds=None, filter_amount=None, search="", owner="demo-alice"):
@@ -157,6 +171,37 @@ class ExportHttpTests(unittest.TestCase):
         self.assertEqual([["Id", "Customer", "Note", "Amount"]], workbook_rows(job))
         request("POST", body={"scope": "current", "format": "xlsx", "query": {
             "pageIndex": 0, "pageSize": 3, "direction": "sideways"}}, expected=400)
+
+    def test_11_grid_and_export_scopes_share_same_filtered_data(self):
+        owner = "demo-bob"
+        query = {"pageIndex": 0, "pageSize": 3, "sortKey": "amount", "direction": "descending",
+                 "search": "Customer 10", "searchFields": ["customer"],
+                 "filters": [{"columnKey": "amount", "kind": "number", "operation": "lessOrEqual", "value": "1080"}]}
+        pages = [grid_rows({**query, "pageIndex": i}, owner) for i in range(3)]
+        self.assertEqual([8, 8, 8], [page["totalCount"] for page in pages])
+        rows = [row for page in pages for row in page["items"]]
+        self.assertEqual(list(range(108, 100, -1)), [r["id"] for r in rows])
+        self.assertTrue(all(isinstance(r["amount"], int) for r in rows))
+        for scope, expected_rows, bounds in (
+            ("current", pages[1]["items"], {}),
+            ("allMatching", rows, {}),
+            ("pageRange", pages[1]["items"] + pages[2]["items"], {"fromPage": 2, "toPage": 3}),
+        ):
+            job = request("POST", body={"format": "xlsx", "scope": scope, "query": {**query, "pageIndex": 1}, **bounds},
+                          owner=owner, expected=202)
+            state, _ = finish(job, owner)
+            self.assertEqual("completed", state["status"], state)
+            self.assertEqual(len(expected_rows), state["rowsProcessed"])
+            self.assertEqual([[str(r["id"]), r["customer"], r["note"], str(r["amount"])] for r in expected_rows],
+                             workbook_rows(job, owner)[1:])
+
+    def test_12_grid_query_rejects_unauthorized_fields_and_identity(self):
+        query = {"pageIndex": 0, "pageSize": 3, "search": "Customer", "searchFields": ["note"]}
+        grid_rows(query, expected=400)
+        grid_rows({"pageSize": 251}, expected=400)
+        grid_rows({"pageSize": 3, "direction": "sideways"}, expected=400)
+        grid_rows({"pageSize": 3}, owner="", expected=401)
+        grid_rows({"pageSize": 3}, owner="untrusted", expected=401)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
