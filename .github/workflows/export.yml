@@ -1,0 +1,24 @@
+name: Backend export
+on:
+  pull_request:
+    paths: ['src/EzeeUI.Export/**', 'src/EzeeUI.Core/**', 'samples/EzeeUI.Export.Demo/**', 'tests/EzeeUI.Export.Tests/**', '.github/workflows/export.yml']
+  push:
+    branches: [main]
+    paths: ['src/EzeeUI.Export/**', 'src/EzeeUI.Core/**', 'samples/EzeeUI.Export.Demo/**', 'tests/EzeeUI.Export.Tests/**', '.github/workflows/export.yml']
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core poppler-utils
+      - run: dotnet build samples/EzeeUI.Export.Demo/EzeeUI.Export.Demo.csproj -c Release
+      - name: Test real HTTP API and generated files
+        run: |
+          dotnet samples/EzeeUI.Export.Demo/bin/Release/net10.0/EzeeUI.Export.Demo.dll > export.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat export.log' EXIT
+          for i in {1..30}; do if curl -s -o /dev/null http://127.0.0.1:5086/api/exports/00000000-0000-0000-0000-000000000000; then break; fi; sleep 1; done
+          python3 tests/EzeeUI.Export.Tests/test_http.py
