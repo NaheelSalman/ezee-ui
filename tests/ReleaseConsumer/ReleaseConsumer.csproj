@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net10.0-windows</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF Condition="'$(TargetFramework)' == 'net10.0-windows'">true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="EzeeUI.Core" Version="[0.1.0-preview.1]" />
+    <PackageReference Include="EzeeUI.Blazor" Version="[0.1.0-preview.1]" />
+    <PackageReference Include="EzeeUI.Export" Version="[0.1.0-preview.1]" />
+    <PackageReference Include="EzeeUI.Wpf" Version="[0.1.0-preview.1]" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
+  </ItemGroup>
+</Project>

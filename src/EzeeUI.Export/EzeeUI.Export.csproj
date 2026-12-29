@@ -3,13 +3,23 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>EzeeUI.Export</PackageId>
     <Version>0.1.0-preview.1</Version>
+    <IsPackable>true</IsPackable>
+    <Authors>NaheelSalman and Ezee UI contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>Bounded asynchronous authorized grid exports for Ezee UI.</Description>
     <RepositoryUrl>https://github.com/NaheelSalman/ezee-ui</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/NaheelSalman/ezee-ui</PackageProjectUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <ProjectReference Include="../EzeeUI.Core/EzeeUI.Core.csproj" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
