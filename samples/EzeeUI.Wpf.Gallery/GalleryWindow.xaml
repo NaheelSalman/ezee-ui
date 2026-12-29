@@ -30,6 +30,7 @@
      <TextBlock Text="02   Native data grid" Foreground="#C7D9EB" Margin="12,17,0,0"/>
      <TextBlock Text="03   Form inputs" Foreground="#C7D9EB" Margin="12,17,0,0"/>
      <TextBlock Text="04   Theme resources" Foreground="#C7D9EB" Margin="12,17,0,0"/>
+     <ezee:EzeeButton Content="Filters &amp; export demo" IsPrimary="True" Click="OpenParity" Margin="0,18,0,0"/>
     </StackPanel>
     <Border DockPanel.Dock="Bottom" Background="#1C354E" CornerRadius="8" Padding="13">
      <StackPanel><TextBlock Text="MIT LICENSED" Foreground="#AAD3FF" FontSize="10" FontWeight="SemiBold"/><TextBlock Text="WPF  /  .NET 10" Foreground="White" FontSize="12" Margin="0,5,0,0"/><TextBlock Text="Native Windows controls" Foreground="#BCD0E3" FontSize="11" Margin="0,4,0,0"/></StackPanel>

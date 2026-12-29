@@ -10,6 +10,20 @@ namespace EzeeUI.Wpf.Gallery
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            if (e.Args.Length == 2 && e.Args[0] == "--capture-parity")
+            {
+                var output = Path.GetFullPath(e.Args[1]);
+                Directory.CreateDirectory(output);
+                var parity = new ParityWindow { ShowInTaskbar = false };
+                MainWindow = parity;
+                parity.Show();
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(async () =>
+                {
+                    try { await parity.RunSmokeAsync(output); Environment.ExitCode = 0; Shutdown(0); }
+                    catch (Exception ex) { File.WriteAllText(Path.Combine(output,"parity-smoke.txt"),"FAIL: "+ex); Environment.ExitCode=1; Shutdown(1); }
+                }));
+                return;
+            }
             var window = new GalleryWindow();
             MainWindow = window;
             if (e.Args.Length != 2 || e.Args[0] != "--capture")

@@ -1,0 +1,115 @@
+name: WPF typed filters and backend export (native smoke)
+on:
+  push:
+    branches: [feature/wpf-query-export]
+    paths:
+      - 'src/EzeeUI.Wpf/**'
+      - 'tests/EzeeUI.Wpf.Http.Tests/**'
+      - 'samples/EzeeUI.Wpf.Gallery/**'
+      - 'src/EzeeUI.Core/**'
+      - 'src/EzeeUI.Export/**'
+      - 'samples/EzeeUI.Export.Demo/**'
+      - '.github/workflows/wpf-query-export.yml'
+  pull_request:
+    paths:
+      - 'src/EzeeUI.Wpf/**'
+      - 'tests/EzeeUI.Wpf.Http.Tests/**'
+      - 'samples/EzeeUI.Wpf.Gallery/**'
+      - 'src/EzeeUI.Core/**'
+      - 'src/EzeeUI.Export/**'
+      - 'samples/EzeeUI.Export.Demo/**'
+      - '.github/workflows/wpf-query-export.yml'
+permissions:
+  contents: read
+jobs:
+  windows-parity:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build native library and real loopback backend
+        run: |
+          dotnet build src/EzeeUI.Wpf -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build samples/EzeeUI.Wpf.Gallery -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build samples/EzeeUI.Export.Demo -c Release
+      - name: Native Windows STA smoke against the real ASP.NET export backend
+        run: |
+          New-Item -ItemType Directory -Path artifacts/wpf-parity -Force | Out-Null
+          $env:EZEE_EXPORT_DEMO_MAX_ROWS = '100'
+          $backendDll = Resolve-Path samples/EzeeUI.Export.Demo/bin/Release/net10.0/EzeeUI.Export.Demo.dll
+          $backend = Start-Process -FilePath dotnet -ArgumentList ('"' + $backendDll.Path + '"') -PassThru -RedirectStandardOutput artifacts/wpf-parity/backend.log -RedirectStandardError artifacts/wpf-parity/backend-errors.log
+          try {
+            $query = [uri]::EscapeDataString('{"pageIndex":0,"pageSize":3}')
+            $ready = $false
+            for ($i=0; $i -lt 40; $i++) {
+              try {
+                $rows = Invoke-RestMethod -Uri ("http://localhost:5086/api/export-demo/rows?query="+$query) -Headers @{'X-Demo-Owner'='demo-alice'} -TimeoutSec 2
+                if ($rows.totalCount -eq 9) { $ready=$true; break }
+              } catch {}
+              if ($backend.HasExited) { throw "Demo backend exited" }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw "Demo backend did not become ready" }
+            dotnet run --project tests/EzeeUI.Wpf.Http.Tests -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            dotnet run --project samples/EzeeUI.Wpf.Gallery -c Release --no-build -- --capture-parity artifacts/wpf-parity
+            if ($LASTEXITCODE -ne 0) { Get-Content artifacts/wpf-parity/parity-smoke.txt -ErrorAction SilentlyContinue; exit $LASTEXITCODE }
+            $report = Get-Content artifacts/wpf-parity/parity-smoke.txt -Raw
+            if (!$report.StartsWith('PASS:')) { throw $report }
+            Get-Content artifacts/wpf-parity/parity-smoke.txt
+          } finally {
+            if (!$backend.HasExited) { Stop-Process -Id $backend.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ezee-ui-windows-typed-export
+          path: artifacts/wpf-parity/
+          if-no-files-found: warn
+  publish-captures:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/wpf-query-export' && github.repository == 'NaheelSalman/ezee-ui'
+    needs: windows-parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ezee-ui-windows-typed-export
+          path: wpf-captures
+      - name: Publish validated synthetic native gallery screenshots only
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^PASS:' wpf-captures/parity-smoke.txt
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          names=('wpf-typed-filter.png','wpf-local-filtered-grid.png','wpf-remote-grid.png','wpf-export-completed.png')
+          for name in names:
+              data=Path('wpf-captures',name).read_bytes()
+              assert len(data) > 5000 and len(data) < 5000000
+              assert data[:8] == b'\x89PNG\r\n\x1a\n' and data[12:16] == b'IHDR'
+              width,height=struct.unpack('>II',data[16:24])
+              assert width > 380 and height > 240
+          PY
+          git fetch origin refs/heads/feature/wpf-query-export
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          mkdir -p docs/images
+          cp wpf-captures/wpf-typed-filter.png wpf-captures/wpf-local-filtered-grid.png wpf-captures/wpf-remote-grid.png wpf-captures/wpf-export-completed.png docs/images/
+          git add -- docs/images/wpf-typed-filter.png docs/images/wpf-local-filtered-grid.png docs/images/wpf-remote-grid.png docs/images/wpf-export-completed.png
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only | grep -cvE '^docs/images/wpf-(typed-filter|local-filtered-grid|remote-grid|export-completed)\.png$' || true)" = 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: capture real WPF typed filters and backend export smoke'
+          git push origin HEAD:refs/heads/feature/wpf-query-export

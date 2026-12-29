@@ -64,6 +64,8 @@ namespace EzeeUI.Wpf.Gallery
                 column.Width = new System.Windows.Controls.DataGridLength(Math.Max(48, available * Weight(column.SortMemberPath) / sum));
         }
 
+        void OpenParity(object sender, RoutedEventArgs e) { new ParityWindow { Owner = this }.Show(); }
+
         void ThemeChanged(object sender, RoutedEventArgs e)
         {
             if (_themeReady) ApplyTheme(ThemeSwitch.IsChecked == true);

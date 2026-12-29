@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable><IsPackable>false</IsPackable></PropertyGroup>
+ <ItemGroup>
+  <ProjectReference Include="../../src/EzeeUI.Core/EzeeUI.Core.csproj"/>
+  <Compile Include="../../src/EzeeUI.Wpf/WpfExportClient.cs" Link="WpfExportClient.cs"/>
+ </ItemGroup>
+</Project>
