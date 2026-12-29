@@ -26,6 +26,7 @@ namespace EzeeUI.Wpf.Gallery
         readonly TabControl _tabs;
         readonly EzeePagedDataGrid _local, _remote;
         readonly WpfHttpExportClient _export;
+        readonly DemoHttpDataSource _demoSource;
         readonly LocalOrder[] _orders;
 
         public ParityWindow()
@@ -47,7 +48,8 @@ namespace EzeeUI.Wpf.Gallery
             _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri("http://localhost:5086"), Timeout = TimeSpan.FromSeconds(30) };
             _client.DefaultRequestHeaders.Add("X-Demo-Owner", "demo-alice");
             _export = new WpfHttpExportClient(_client, new Uri(_client.BaseAddress, "/api/exports"));
-            var source = new WpfGridSource<DemoRow>(new DemoHttpDataSource(_client), new[]
+            _demoSource = new DemoHttpDataSource(_client);
+            var source = new WpfGridSource<DemoRow>(_demoSource, new[]
             {
                 new WpfGridField(nameof(DemoRow.Id), "id", "ID", GridValueKind.Number, true, false),
                 new WpfGridField(nameof(DemoRow.Customer), "customer", "Customer", GridValueKind.Text, true, true, new[] { GridFilterOperator.Equals, GridFilterOperator.StartsWith, GridFilterOperator.Contains }),
@@ -85,20 +87,29 @@ namespace EzeeUI.Wpf.Gallery
         }
         public sealed record LocalOrder(string OrderNumber, string Customer, decimal Amount, DateTime CreatedDate, bool Approved, string Note);
         public sealed record DemoRow(int Id, string Customer, string Note, int Amount);
-        sealed class DemoPayload
+        public sealed class DemoPayload
         {
+            public DemoPayload() { }
             public DemoRow[] Items { get; set; }
             public int TotalCount { get; set; }
         }
         sealed class DemoHttpDataSource(HttpClient client) : IGridDataSource<DemoRow>
         {
+            public string LastFailure { get; private set; } = "";
             public async Task<GridPage<DemoRow>> QueryAsync(GridQuery query, CancellationToken token)
             {
-                var uri = "/api/export-demo/rows?query=" + Uri.EscapeDataString(WpfHttpExportClient.SerializeQuery(query));
-                using var response = await client.GetAsync(uri, token);
-                response.EnsureSuccessStatusCode();
-                var payload = JsonSerializer.Deserialize<DemoPayload>(await response.Content.ReadAsStringAsync(token), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                return new GridPage<DemoRow>(payload?.Items ?? throw new InvalidOperationException("Missing result."), payload.TotalCount, query);
+                try
+                {
+                    var uri = "/api/export-demo/rows?query=" + Uri.EscapeDataString(WpfHttpExportClient.SerializeQuery(query));
+                    using var response = await client.GetAsync(uri, token);
+                    response.EnsureSuccessStatusCode();
+                    var payload = JsonSerializer.Deserialize<DemoPayload>(await response.Content.ReadAsStringAsync(token), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    var result = new GridPage<DemoRow>(payload?.Items ?? throw new InvalidOperationException("Missing result."), payload.TotalCount, query);
+                    LastFailure = "";
+                    return result;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception ex) { LastFailure = ex.GetType().Name + (ex is HttpRequestException http && http.StatusCode.HasValue ? " HTTP " + (int)http.StatusCode.Value : ""); throw; }
             }
         }
 
@@ -169,8 +180,13 @@ namespace EzeeUI.Wpf.Gallery
             _local.SearchText = "300"; Check(_local.TotalCount == 0, "global search excludes numeric fields");
             _local.SearchText = ""; _local.ApplyFilters(filters); Capture(this,Path.Combine(output,"wpf-local-filtered-grid.png"));
 
-            _tabs.SelectedIndex = 1; UpdateLayout(); _remote.Refresh(); await _remote.PendingQuery;
-            Check(_remote.QuerySnapshot != null && _remote.TotalCount == 9 && _remote.VisibleItems.Cast<DemoRow>().Count() == 3, "real HTTP remote page");
+            _tabs.SelectedIndex = 1; UpdateLayout();
+            // TabControl realizes the new content asynchronously; process Loaded before requesting a remote page.
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(_remote.IsLoaded, "remote tab realized before requesting data");
+            _remote.Refresh(); await _remote.PendingQuery;
+            Check(_remote.QuerySnapshot != null && _remote.TotalCount == 9 && _remote.VisibleItems.Cast<DemoRow>().Count() == 3,
+                $"real HTTP remote page (loaded={_remote.IsLoaded}, count={_remote.TotalCount}, busy={_remote.Busy}, snapshot={_remote.QuerySnapshot != null}, source error={_demoSource.LastFailure})");
             _remote.SearchText = "Customer 1"; _remote.SearchText = "Customer"; await _remote.PendingQuery;
             Check(_remote.QuerySnapshot.Search == "Customer" && _remote.TotalCount == 9 && _remote.QuerySnapshot.SearchFields.SequenceEqual(new[] { "customer" }), "latest remote query and explicit search allowlist");
             _remote.ApplyFilters(new[] { new GridFilter("amount", GridValueKind.Number, GridFilterOperator.GreaterOrEqual, "30") });

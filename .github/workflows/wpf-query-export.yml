@@ -58,7 +58,7 @@ jobs:
             dotnet run --project tests/EzeeUI.Wpf.Http.Tests -c Release
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             dotnet run --project samples/EzeeUI.Wpf.Gallery -c Release --no-build -- --capture-parity artifacts/wpf-parity
-            if ($LASTEXITCODE -ne 0) { Get-Content artifacts/wpf-parity/parity-smoke.txt -ErrorAction SilentlyContinue; exit $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 0) { $code=$LASTEXITCODE; Get-Content artifacts/wpf-parity/parity-smoke.txt -ErrorAction SilentlyContinue; Get-Content artifacts/wpf-parity/backend.log -Tail 40; Get-Content artifacts/wpf-parity/backend-errors.log -Tail 40; exit $code }
             $report = Get-Content artifacts/wpf-parity/parity-smoke.txt -Raw
             if (!$report.StartsWith('PASS:')) { throw $report }
             Get-Content artifacts/wpf-parity/parity-smoke.txt
