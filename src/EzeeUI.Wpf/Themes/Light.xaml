@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <SolidColorBrush x:Key="EzeeUI.Surface" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="EzeeUI.Canvas" Color="#F4F7FB"/>
+ <SolidColorBrush x:Key="EzeeUI.Text" Color="#182A42"/>
+ <SolidColorBrush x:Key="EzeeUI.Border" Color="#D3DFED"/>
+ <SolidColorBrush x:Key="EzeeUI.Accent" Color="#2457C5"/>
+ <Style x:Key="EzeeUI.DataGrid" TargetType="DataGrid">
+  <Setter Property="Background" Value="{DynamicResource EzeeUI.Surface}"/>
+  <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+  <Setter Property="RowHeight" Value="38"/>
+  <Setter Property="EnableRowVirtualization" Value="True"/>
+  <Setter Property="EnableColumnVirtualization" Value="True"/>
+  <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+  <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+ </Style>
+</ResourceDictionary>

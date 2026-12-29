@@ -1,0 +1,36 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dotnet:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src/EzeeUI.Core -c Release
+      - run: dotnet build src/EzeeUI.Wpf -c Release
+      - run: dotnet run --project tests/EzeeUI.Core.Tests -c Release
+      - run: dotnet pack src/EzeeUI.Core -c Release -o artifacts
+      - run: dotnet pack src/EzeeUI.Wpf -c Release -o artifacts
+  angular:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npm pack ./dist --dry-run

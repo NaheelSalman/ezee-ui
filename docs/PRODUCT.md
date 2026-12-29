@@ -1,0 +1,11 @@
+# Ezee UI toolkit — development foundation
+
+Original, free MIT-licensed desktop and web component system inspired by the developer experience of Telerik, Syncfusion, PrimeNG and shadcn. No code, branding or private projects are copied. The public repository is MIT-licensed; package registry ownership must be verified before first release.
+
+Architecture: shared design tokens; intentionally separate native WPF and Angular renderers; a portable .NET paging contract; Angular TypeScript equivalent. WinForms and Blazor adapters are later targets, not advertised features. Data-driven components must accept declarative rows, typed events, disabled/loading/error states and keyboard access. Application-owned server adapters enforce sorting allowlists, parameterized filtering, tenant scope, limits and cancellation. Components must never invent a backend query from unsanitized SQL or concatenate raw user values.
+
+Compatibility targets for the first preview: .NET Framework 4.8 and .NET 10 WPF on Windows, Angular 21+22 (pack against 21; separate consumer fixtures). Core may compile against .NET Framework 4.5 with reference assemblies; older runtime support remains experimental until a Windows test matrix demonstrates it. No claims about unsupported runtimes. Native WPF is Windows-only.
+
+First complete preview milestone: original theme and component gallery, native input/button/toggle/select/number and dialog, accessible paged data grid, docs, examples and package-install smoke tests. WPF can use native UI virtualization; Angular should implement bounded viewport virtualization in a separate mode, not pretend that server paging equals true virtualization. Do not publish placeholders. Start with 0.1.0-preview.1 after CI passes.
+
+Publishing gates: public source repository, MIT license and copyright attribution, release notes, reproducible package contents, no secrets, GitHub Actions Windows .NET build/pack plus actual Windows smoke tests, Angular build/test/install smoke on 21 and 22, dependency audit, package identity and registry authentication via trusted publishing. Configure protections and use explicit versioned tags; keep daily maintenance separate from daily package publication. Versions immutable after publish. Public release workflows only after account onboarding/verified package owners.
