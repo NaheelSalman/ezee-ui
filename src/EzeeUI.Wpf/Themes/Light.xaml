@@ -1,4 +1,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Controls.xaml"/></ResourceDictionary.MergedDictionaries>
+ <SolidColorBrush x:Key="EzeeUI.OnAccent" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="EzeeUI.Focus" Color="#1E398F"/>
+ <SolidColorBrush x:Key="EzeeUI.Muted" Color="#51667D"/>
  <SolidColorBrush x:Key="EzeeUI.Surface" Color="#FFFFFF"/>
  <SolidColorBrush x:Key="EzeeUI.Canvas" Color="#F4F7FB"/>
  <SolidColorBrush x:Key="EzeeUI.Text" Color="#182A42"/>
@@ -12,6 +16,17 @@
   <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource EzeeUI.Border}"/>
   <Setter Property="GridLinesVisibility" Value="Horizontal"/>
   <Setter Property="RowHeight" Value="38"/>
+  <Setter Property="HeadersVisibility" Value="Column"/>
+  <Setter Property="ColumnHeaderHeight" Value="42"/>
+  <Setter Property="RowBackground" Value="{DynamicResource EzeeUI.Surface}"/>
+  <Setter Property="AlternatingRowBackground" Value="{DynamicResource EzeeUI.Canvas}"/>
+  <Setter Property="AlternationCount" Value="2"/>
+  <Setter Property="ColumnHeaderStyle">
+   <Setter.Value><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{DynamicResource EzeeUI.Canvas}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/><Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/><Setter Property="BorderThickness" Value="0,0,1,1"/><Setter Property="Padding" Value="12,8"/><Setter Property="FontWeight" Value="SemiBold"/></Style></Setter.Value>
+  </Setter>
+  <Setter Property="CellStyle">
+   <Setter.Value><Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,5"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource EzeeUI.Accent}"/><Setter Property="Foreground" Value="{DynamicResource EzeeUI.OnAccent}"/></Trigger></Style.Triggers></Style></Setter.Value>
+  </Setter>
   <Setter Property="EnableRowVirtualization" Value="True"/>
   <Setter Property="EnableColumnVirtualization" Value="True"/>
   <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>

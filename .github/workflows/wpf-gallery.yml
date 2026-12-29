@@ -1,0 +1,89 @@
+name: WPF gallery (native visual smoke)
+on:
+  push:
+    branches: [feature/wpf-gallery]
+    paths:
+      - 'samples/EzeeUI.Wpf.Gallery/**'
+      - 'src/EzeeUI.Wpf/**'
+      - 'src/EzeeUI.Core/**'
+      - '.github/workflows/wpf-gallery.yml'
+  pull_request:
+    paths:
+      - 'samples/EzeeUI.Wpf.Gallery/**'
+      - 'src/EzeeUI.Wpf/**'
+      - 'src/EzeeUI.Core/**'
+      - '.github/workflows/wpf-gallery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-gallery:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build WPF library and gallery
+        run: |
+          dotnet build src/EzeeUI.Wpf -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build samples/EzeeUI.Wpf.Gallery -c Release
+      - name: Run actual WPF STA smoke and visual capture
+        run: |
+          dotnet run --project samples/EzeeUI.Wpf.Gallery -c Release --no-build -- --capture artifacts/wpf-gallery
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content artifacts/wpf-gallery/smoke.txt -Raw
+          if (!$report.StartsWith('PASS:')) { throw $report }
+          if (!(Test-Path artifacts/wpf-gallery/wpf-gallery-light.png) -or !(Test-Path artifacts/wpf-gallery/wpf-gallery-dark.png)) { throw 'Native PNG captures missing' }
+          Get-Content artifacts/wpf-gallery/smoke.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ezee-ui-windows-gallery
+          path: artifacts/wpf-gallery/
+          if-no-files-found: warn
+  publish-captures:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/wpf-gallery' && github.repository == 'NaheelSalman/ezee-ui'
+    needs: windows-gallery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ezee-ui-windows-gallery
+          path: wpf-captures
+      - name: Validate and commit synthetic native gallery pictures only
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^PASS:' wpf-captures/smoke.txt
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          for name in ('wpf-gallery-light.png','wpf-gallery-dark.png'):
+              data=Path('wpf-captures',name).read_bytes()
+              assert len(data) > 10000 and len(data) < 5000000
+              assert data[:8] == b'\x89PNG\r\n\x1a\n' and data[12:16] == b'IHDR'
+              width,height=struct.unpack('>II',data[16:24])
+              assert width > 800 and height > 500
+          PY
+          # Refuse to publish stale captures if another commit arrived during Windows testing.
+          git fetch origin refs/heads/feature/wpf-gallery
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          mkdir -p docs/images
+          cp wpf-captures/wpf-gallery-light.png docs/images/wpf-gallery-light.png
+          cp wpf-captures/wpf-gallery-dark.png docs/images/wpf-gallery-dark.png
+          git add -- docs/images/wpf-gallery-light.png docs/images/wpf-gallery-dark.png
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only | grep -cvE '^docs/images/wpf-gallery-(light|dark)\.png$' || true)" = 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: capture actual native WPF gallery from Windows smoke run'
+          git push origin HEAD:refs/heads/feature/wpf-gallery

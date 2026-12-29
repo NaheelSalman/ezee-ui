@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:EzeeUI.Wpf">
+ <Style x:Key="EzeeUI.Button" TargetType="{x:Type local:EzeeButton}">
+  <Setter Property="Background" Value="{DynamicResource EzeeUI.Surface}"/>
+  <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="MinHeight" Value="36"/>
+  <Setter Property="Padding" Value="12,6"/>
+  <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  <Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="{x:Type local:EzeeButton}">
+     <Border x:Name="Frame" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+      <ContentPresenter RecognizesAccessKey="True" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Opacity" Value=".88"/><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource EzeeUI.Accent}"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value=".72"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource EzeeUI.Focus}"/><Setter TargetName="Frame" Property="BorderThickness" Value="2"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".50"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+  <Style.Triggers>
+   <Trigger Property="IsPrimary" Value="True">
+    <Setter Property="Background" Value="{DynamicResource EzeeUI.Accent}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Accent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource EzeeUI.OnAccent}"/>
+   </Trigger>
+  </Style.Triggers>
+ </Style>
+ <Style x:Key="EzeeUI.TextBox" TargetType="{x:Type local:EzeeTextBox}">
+  <Setter Property="Background" Value="{DynamicResource EzeeUI.Surface}"/>
+  <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Padding" Value="10,6"/>
+  <Setter Property="MinHeight" Value="36"/>
+  <Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Style.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Accent}"/><Setter Property="BorderThickness" Value="2"/></Trigger></Style.Triggers>
+ </Style>
+ <Style x:Key="EzeeUI.ComboBox" TargetType="{x:Type local:EzeeComboBox}">
+  <Setter Property="Background" Value="{DynamicResource EzeeUI.Surface}"/>
+  <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource EzeeUI.Border}"/>
+  <Setter Property="Padding" Value="10,5"/>
+  <Setter Property="MinHeight" Value="36"/>
+ </Style>
+ <Style x:Key="EzeeUI.Switch" TargetType="{x:Type local:EzeeSwitch}">
+  <Setter Property="Foreground" Value="{DynamicResource EzeeUI.Text}"/>
+  <Setter Property="MinHeight" Value="36"/>
+  <Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="{x:Type local:EzeeSwitch}">
+     <Border x:Name="Frame" BorderBrush="Transparent" BorderThickness="2" Padding="2">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Border x:Name="Track" Width="42" Height="24" CornerRadius="12" Background="{DynamicResource EzeeUI.Border}" Padding="3">
+        <Ellipse x:Name="Knob" Width="18" Height="18" HorizontalAlignment="Left" Fill="{DynamicResource EzeeUI.Surface}"/>
+       </Border>
+       <ContentPresenter RecognizesAccessKey="True" Margin="10,0,0,0" VerticalAlignment="Center"/>
+      </StackPanel>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource EzeeUI.Accent}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource EzeeUI.OnAccent}"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource EzeeUI.Focus}"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value=".8"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".50"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+</ResourceDictionary>
