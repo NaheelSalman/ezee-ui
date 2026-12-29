@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+<div class="demo-shell" data-ezee-theme="@(_dark ? "dark" : "light")">
+    <aside class="demo-sidebar">
+        <a class="demo-brand" href="/"><span class="brand-mark">e.</span><span><strong>Ezee UI</strong><small>BLAZOR GALLERY</small></span></a>
+        <div class="nav-label">COMPONENTS</div>
+        <nav aria-label="Component navigation">
+            <NavLink href="/" Match="NavLinkMatch.All">▦ <span>Data grid</span></NavLink>
+            <NavLink href="/remote">⇄ <span>Remote data</span></NavLink>
+            <NavLink href="/forms">◇ <span>Form controls</span></NavLink>
+        </nav>
+        <div class="sidebar-footer"><span class="status-dot"></span> Preview 0.1 <a href="https://github.com/NaheelSalman/ezee-ui">MIT • Open source</a></div>
+    </aside>
+    <main class="demo-main">
+        <div class="demo-top"><span>Ezee UI <span class="crumb"> / </span> Components</span><button class="theme-btn" type="button" @onclick="() => _dark = !_dark">@(_dark ? "☀ Light" : "☾ Dark")</button></div>
+        <div class="demo-content">@Body</div>
+        <footer class="demo-footer">Built with EzeeUI.Blazor · .NET 10 · Original MIT components</footer>
+    </main>
+</div>
+@code { private bool _dark; }

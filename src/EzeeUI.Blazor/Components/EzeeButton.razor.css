@@ -1,0 +1,6 @@
+.ez-control-button{font:inherit;font-weight:650;padding:10px 16px;min-height:40px;border:1px solid var(--ezee-border,#D3DFED);border-radius:var(--ezee-radius-control,6px);cursor:pointer;transition:filter .12s}
+.ez-primary{background:var(--ezee-accent,#2457C5);border-color:var(--ezee-accent,#2457C5);color:var(--ezee-accent-text,#fff)}
+.ez-secondary{background:var(--ezee-surface,#fff);color:var(--ezee-text,#182A42)}
+.ez-control-button:hover:not(:disabled){filter:brightness(.95)}
+.ez-control-button:focus-visible{outline:2px solid var(--ezee-focus,#2F68F0);outline-offset:2px}
+.ez-control-button:disabled{opacity:.55;cursor:not-allowed}

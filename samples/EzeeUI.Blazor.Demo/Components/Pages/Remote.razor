@@ -1,0 +1,12 @@
+@page "/remote"
+<PageTitle>Ezee UI · Remote data</PageTitle>
+<div class="eyebrow"><span class="status-dot"></span> BLAZOR COMPONENTS / REMOTE DATA</div>
+<h1>Bring your own backend.</h1>
+<p class="lead">The same grid accepts an asynchronous provider. It sends one bounded query and displays the returned page and total.</p>
+<div class="demo-code"><span>REMOTE TEMPLATE</span><code>&lt;EzeeDataGrid DataSource="source" GlobalSearchFields="fields" /&gt;</code></div>
+<section class="demo-card">
+    <header class="card-header"><div><span class="card-kicker">ASYNC DEMO</span><h2>Remote provider</h2><p>Synthetic in-memory source with simulated asynchronous latency. No external API is called.</p></div><span class="pill success">Paged provider</span></header>
+    <EzeeDataGrid TItem="Customer" DataSource="source" GlobalSearchFields="SampleRemoteSource.SearchFields" Label="Remote customers" />
+</section>
+<p class="helper">The provider—not the grid—owns database filtering, sorting, authorization and tenant scope. Remote search is enabled only for explicitly configured fields; the provider must use indexed allowlisted text fields. Stale responses are discarded and cancelled.</p>
+@code { private readonly SampleRemoteSource source = new(); }

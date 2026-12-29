@@ -1,0 +1,32 @@
+@page "/forms"
+@using System.ComponentModel.DataAnnotations
+<PageTitle>Ezee UI · Form controls</PageTitle>
+<div class="eyebrow"><span class="status-dot"></span> BLAZOR COMPONENTS / INPUT</div>
+<h1>Native inputs, polished.</h1>
+<p class="lead">Useful, accessible forms with a consistent design. Built-in Blazor validation and native keyboard interactions remain intact.</p>
+<section class="demo-card">
+    <header class="card-header"><div><span class="card-kicker">LIVE DEMO</span><h2>Customer preferences</h2><p>Reusable Ezee button and toggle, with themed framework-native inputs.</p></div></header>
+    <EditForm Model="settings" OnValidSubmit="Save">
+        <DataAnnotationsValidator />
+        <div class="demo-fields">
+            <label for="displayName">Display name <InputText class="ezee-input" id="displayName" @bind-Value="settings.Name" /><ValidationMessage For="() => settings.Name" /></label>
+            <label for="region">Region <InputSelect class="ezee-input" id="region" @bind-Value="settings.Region"><option>Global</option><option>Europe</option><option>Asia</option></InputSelect></label>
+            <label for="quota">Daily quota <InputNumber class="ezee-input" id="quota" min="1" max="250" @bind-Value="settings.Quota" /><ValidationMessage For="() => settings.Quota" /></label>
+            <div class="toggle-field"><span>Preferences</span><EzeeToggle Label="Enable notifications" @bind-Value="settings.Notifications" /></div>
+        </div>
+        <div class="form-actions"><EzeeButton Type="submit">Save preferences</EzeeButton><EzeeButton Primary="false" OnClick="Reset">Reset</EzeeButton><span role="status" class="helper">@message</span></div>
+    </EditForm>
+</section>
+@code {
+    private Settings settings = new();
+    private string? message;
+    private void Save() => message = "Demo preferences saved locally in this session.";
+    private void Reset() { settings = new(); message = null; }
+    private sealed class Settings
+    {
+        [Required] public string Name { get; set; } = "Demo workspace";
+        public string Region { get; set; } = "Global";
+        [Range(1,250)] public int Quota { get; set; } = 25;
+        public bool Notifications { get; set; } = true;
+    }
+}
