@@ -56,3 +56,4 @@ jobs:
           curl -fsS -H 'X-Demo-Owner: demo-alice' "$url" >/dev/null
           cd web
           npm run test:browser
+          bash demo/angular22-consumer.sh

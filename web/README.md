@@ -7,3 +7,5 @@ Import `EzeeDataGrid` from the locally built Angular library. The local one-line
 See [the project roadmap](https://github.com/NaheelSalman/ezee-ui) for build and compatibility details.
 
 For backend XLSX/PDF export, provide `[exportClient]="exporter"` where `exporter = createHttpGridExporter('/api/exports')`. The grid passes a snapshot of its query with current, all matching, or page-range scope; the server enforces authorization and reports actual row progress. See [the export guide](https://github.com/NaheelSalman/ezee-ui/blob/main/docs/angular-export.md).
+
+The built Angular 21 package is also tested in a clean Angular 22.3.4 consumer with the same Chromium smoke suite. Build first, install the Chromium browser, then run `bash demo/angular22-consumer.sh`. The integrated export CI runs this against the ASP.NET demo backend.

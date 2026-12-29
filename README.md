@@ -18,7 +18,7 @@ Ezee UI aims to give solo developers, freelancers and small teams a practical li
 | `EzeeUI.Blazor` | .NET 10 Razor components, local/remote grid and form gallery. |
 | `EzeeUI.Export` | Bounded ASP.NET backend export jobs, actual XLSX/PDF generation with progress, ownership and cancellation. |
 
-**Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native WPF gallery smoke and capture passed on a Windows runner; Angular 22 consumer compatibility is not yet verified. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
+**Compilation is not runtime certification.** The current Angular 21 built package has passed a real Chromium consumer demo smoke test. Native WPF gallery smoke and capture passed on a Windows runner; Angular 22.3.4 consumer smoke tests also pass with the built Angular 21 package. .NET Framework 4.5 is an unsupported Microsoft runtime; this repository only demonstrates that the current Core contract compiles for it. Full UI compatibility is not promised.
 
 ## Try the source
 
