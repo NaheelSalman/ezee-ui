@@ -150,7 +150,17 @@ try{
  await remoteFilter.fill('');await grid.getByText(/70 records/).waitFor();
  await grid.getByRole('button',{name:'Column filters',exact:true}).click();
  await grid.getByRole('combobox',{name:'Balance operator'}).selectOption('between');
+ // A half-entered range must never silently broaden a remote query.
+ const countBeforeInvalidRange=requests.length;
+ await grid.getByRole('spinbutton',{name:'Balance filter end'}).fill('60');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('alert').waitFor({timeout:2000});
+ assert.equal(requests.length,countBeforeInvalidRange);
+ await grid.getByRole('spinbutton',{name:'Balance filter end'}).fill('');
  await grid.getByRole('spinbutton',{name:'Balance filter value'}).fill('50');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('alert').waitFor({timeout:2000});
+ assert.equal(requests.length,countBeforeInvalidRange);
  await grid.getByRole('spinbutton',{name:'Balance filter end'}).fill('60');
  await grid.getByRole('button',{name:'Apply filters'}).click();
  await grid.getByRole('button',{name:'Column filters (1)'}).waitFor();
@@ -158,6 +168,18 @@ try{
  const last=requests.at(-1);assert.deepEqual(last.filters,[{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
  const remoteFiltered=await grid.locator('tbody tr').all();assert.ok(remoteFiltered.length>0);for(const row of remoteFiltered){const v=Number(await row.locator('td').nth(3).textContent());assert.ok(v>=50&&v<=60);}
  checks.push('remote global search allowlist and typed column range are enforced by synthetic API');
+ const committedRangeRequests=requests.length;
+ const committedRangeRows=await grid.locator('tbody tr').allTextContents();
+ await grid.getByRole('spinbutton',{name:'Balance filter value'}).fill('');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('alert').waitFor({timeout:2000});
+ assert.equal(requests.length,committedRangeRequests);
+ assert.deepEqual(await grid.locator('tbody tr').allTextContents(),committedRangeRows);
+ await grid.getByRole('spinbutton',{name:'Balance filter end'}).fill('');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByText(/70 records/).waitFor();
+ assert.deepEqual(requests.at(-1).filters,[]);
+ checks.push('half-entered numeric ranges retain the confirmed query without HTTP calls; both blank clears it');
  if(process.env.EZEE_EXPORT_BROWSER==='1'){
   await page.getByRole('button',{name:'Export demo'}).click();
   await grid.getByRole('columnheader',{name:'Customer',exact:true}).waitFor();
