@@ -145,7 +145,8 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
   for(const c of this.filterColumns){const d=this.draft(c);const operation=d.operation;
    if(!this.operators(c).includes(operation))throw new Error('Operator not available.');
    if(operation==='isNull'||operation==='isNotNull'){result.push(createGridFilter({columnKey:c.key,kind:c.filterKind!,operation}));continue;}
-   if(!d.value)continue;
+   // Both blank means no filter; either half of a range is invalid.
+   if(!d.value){if(operation==='between'&&d.secondValue)throw new Error('Range start required.');continue;}
    result.push(createGridFilter({columnKey:c.key,kind:c.filterKind!,operation,value:d.value,...(operation==='between'?{secondValue:d.secondValue}:{})}));
   }
   this.filterError='';this.request(changeFilters(this.activeQuery,result));
