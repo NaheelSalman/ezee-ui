@@ -59,7 +59,7 @@ class Demo {
  {key:'customerName',header:'Customer Name',value:c=>c.customerName,sortable:true,filterKind:'text',filterOperators:['startsWith','equals']},
  {key:'city',header:'City',value:c=>c.city,sortable:true,filterKind:'text',filterOperators:['startsWith','equals']},
  {key:'balance',header:'Balance',value:c=>c.balance,sortable:true,filterKind:'number'},
- {key:'active',header:'Active',value:c=>c.active,sortable:true,filterKind:'boolean'}
+ {key:'active',header:'Active',value:c=>c.active,sortable:true,filterKind:'boolean',filterOperators:['isNull','isNotNull']}
  ];
  customColumns=[
   {key:'id',header:'Customer ID',value:(customer:Customer)=>customer.id,sortable:true},

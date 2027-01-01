@@ -149,6 +149,7 @@ try{
  const globalRequest=requests.find(x=>x.search==='100');assert.deepEqual(globalRequest.searchFields,['city','customerName']);
  await remoteFilter.fill('');await grid.getByText(/70 records/).waitFor();
  await grid.getByRole('button',{name:'Column filters',exact:true}).click();
+ assert.equal(await grid.getByRole('combobox',{name:'Active operator'}).inputValue(),'','null-only filters must be opt-in');
  await grid.getByRole('combobox',{name:'Balance operator'}).selectOption('between');
  // A half-entered range must never silently broaden a remote query.
  const countBeforeInvalidRange=requests.length;
@@ -168,6 +169,18 @@ try{
  const last=requests.at(-1);assert.deepEqual(last.filters,[{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
  const remoteFiltered=await grid.locator('tbody tr').all();assert.ok(remoteFiltered.length>0);for(const row of remoteFiltered){const v=Number(await row.locator('td').nth(3).textContent());assert.ok(v>=50&&v<=60);}
  checks.push('remote global search allowlist and typed column range are enforced by synthetic API');
+ // A null-only column must not implicitly filter data when another column is applied.
+ await grid.getByRole('combobox',{name:'Active operator'}).selectOption('isNotNull');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('button',{name:'Column filters (2)'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('ezee-data-grid section')?.getAttribute('aria-busy')==='false');
+ assert.deepEqual(requests.at(-1).filters,[{columnKey:'active',kind:'boolean',operation:'isNotNull'},{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
+ await grid.getByRole('combobox',{name:'Active operator'}).selectOption('');
+ await grid.getByRole('button',{name:'Apply filters'}).click();
+ await grid.getByRole('button',{name:'Column filters (1)'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('ezee-data-grid section')?.getAttribute('aria-busy')==='false');
+ assert.deepEqual(requests.at(-1).filters,[{columnKey:'balance',kind:'number',operation:'between',value:'50',secondValue:'60'}]);
+ checks.push('null-only filters are opt-in and can be cleared individually without dropping other conditions');
  const committedRangeRequests=requests.length;
  const committedRangeRows=await grid.locator('tbody tr').allTextContents();
  await grid.getByRole('spinbutton',{name:'Balance filter value'}).fill('');

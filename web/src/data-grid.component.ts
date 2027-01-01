@@ -8,7 +8,7 @@ import {EzeeGridExport} from './grid-export.component';
 import type {GridExportClient} from './grid-export';
 import type {GridSource} from './grid-source';
 export type {GridColumn} from './grid-local';
-type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
+type FilterDraft={operation:GridFilterOperator|'';value:string;secondValue:string};
 
 @Component({
  selector:'ezee-data-grid',
@@ -35,10 +35,11 @@ type FilterDraft={operation:GridFilterOperator;value:string;secondValue:string};
      <div class="filter-field">
       <label>{{column.header}}
        <select [attr.aria-label]="column.header+' operator'" [value]="draft(column).operation" (change)="setOperator(column,$event)">
+        <option value="">No filter</option>
         @for(op of operators(column);track op){<option [value]="op">{{operatorLabel(op)}}</option>}
        </select>
       </label>
-      @if(draft(column).operation!=='isNull'&&draft(column).operation!=='isNotNull'){
+      @if(draft(column).operation&&draft(column).operation!=='isNull'&&draft(column).operation!=='isNotNull'){
        @if(column.filterKind==='boolean'){
         <select [attr.aria-label]="column.header+' filter value'" [value]="draft(column).value" (change)="setFilterValue(column,$event,false)"><option value="">Any</option><option value="true">Yes</option><option value="false">No</option></select>
        }@else{
@@ -136,13 +137,14 @@ export class EzeeDataGrid<T> implements OnChanges, OnDestroy {
  }
  get filterColumns():readonly GridColumn<T>[]{return this.data===null&&this.columns===null?[]:this.viewColumns.filter(c=>c.filterKind!==undefined&&this.operators(c).length>0);}
  operators(c:GridColumn<T>):readonly GridFilterOperator[]{if(!c.filterKind)return [];const available=gridOperators[c.filterKind];return c.filterOperators?available.filter(x=>c.filterOperators!.includes(x)):available;}
- draft(c:GridColumn<T>):FilterDraft{return this.filterDrafts.get(c.key)??{operation:this.operators(c)[0]??'equals',value:'',secondValue:''};}
+ draft(c:GridColumn<T>):FilterDraft{return this.filterDrafts.get(c.key)??{operation:this.operators(c).find(op=>op!=='isNull'&&op!=='isNotNull')??'',value:'',secondValue:''};}
  operatorLabel(op:GridFilterOperator):string{return {contains:'Contains',startsWith:'Starts with',equals:'Equals',notEquals:'Not equal',greaterOrEqual:'At least',lessOrEqual:'At most',between:'Between',isNull:'Is empty',isNotNull:'Is not empty'}[op];}
- setOperator(c:GridColumn<T>,event:Event):void{const op=(event.target as HTMLSelectElement).value as GridFilterOperator;if(!this.operators(c).includes(op))return;const old=this.draft(c);this.filterDrafts.set(c.key,{operation:op,value:op==='isNull'||op==='isNotNull'?'':old.value,secondValue:op==='between'?old.secondValue:''});}
+ setOperator(c:GridColumn<T>,event:Event):void{const op=(event.target as HTMLSelectElement).value as GridFilterOperator|'';if(op&&!this.operators(c).includes(op))return;const old=this.draft(c);this.filterDrafts.set(c.key,{operation:op,value:!op||op==='isNull'||op==='isNotNull'?'':old.value,secondValue:op==='between'?old.secondValue:''});}
  setFilterValue(c:GridColumn<T>,event:Event,second:boolean):void{const old=this.draft(c);this.filterDrafts.set(c.key,{...old,[second?'secondValue':'value']:(event.target as HTMLInputElement|HTMLSelectElement).value});}
  applyFilters():void{try{
   const result:GridFilter[]=[];
   for(const c of this.filterColumns){const d=this.draft(c);const operation=d.operation;
+   if(!operation)continue;
    if(!this.operators(c).includes(operation))throw new Error('Operator not available.');
    if(operation==='isNull'||operation==='isNotNull'){result.push(createGridFilter({columnKey:c.key,kind:c.filterKind!,operation}));continue;}
    // Both blank means no filter; either half of a range is invalid.
