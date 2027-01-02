@@ -70,6 +70,22 @@ try{
  assert.equal(await grid.locator('tbody tr').count(),25);
  assert.equal(await grid.getByText('sample-not-for-display').count(),0);
  checks.push('one-line bind auto-generates 5 columns, 25 rows and ignores obvious secret field');
+ // A narrow table must be keyboard-scrollable independent of browser heuristics.
+ await page.setViewportSize({width:400,height:1050});
+ const tableRegion=grid.getByRole('region',{name:'Data grid records',exact:true});
+ assert.equal(await tableRegion.getByRole('table').count(),1);
+ assert.equal(await tableRegion.getAttribute('tabindex'),'0');
+ await grid.getByRole('combobox',{name:'Rows per page'}).focus();
+ await page.keyboard.press('Tab');
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Data grid records');
+ assert.ok(await tableRegion.evaluate(el=>el.scrollWidth>el.clientWidth));
+ assert.equal(await tableRegion.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+ await page.keyboard.press('ArrowRight');
+ await page.waitForFunction(()=>document.activeElement?.scrollLeft>0);
+ await page.keyboard.press('Tab');
+ assert.equal(await grid.getByRole('button',{name:'Id',exact:true}).evaluate(el=>el===document.activeElement),true);
+ await page.setViewportSize({width:1440,height:1050});
+ checks.push('named scroll region is tabbable, visibly focused and keyboard-scrollable with native table semantics');
  await grid.getByRole('combobox').selectOption('10');
  await page.waitForFunction(()=>document.querySelectorAll('tbody tr').length===10);
  await grid.getByRole('button',{name:'Next',exact:true}).click();
